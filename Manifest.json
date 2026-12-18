@@ -1,0 +1,22 @@
+{
+  "name": "Creando Cuentos Maravillosos",
+  "short_name": "CCM",
+  "description": "Juego narrativo de mesa y creación espontánea de cuentos maravillosos.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#c4261d",
+  "theme_color": "#c4261d",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
