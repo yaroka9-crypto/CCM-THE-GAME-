@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creando Cuentos Maravillosos</title>
+<meta name="claude:search" content="Prototipo de un juego narrativo de mesa para dos o más jugadores, aquí una persona y una o varias voces de Claude. Cada jugador recibe tres cartas de función del cuento y dos chispas (sustantivos sorteados por letra y número), narra su cuento en tres rondas con sinopsis, y al final una moneda decide hacia qué lado se pasan los cuentos para recontarlos. Termina con una votación del mejor cuento. Parecido a juegos de cartas de cuentacuentos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#c4261d,#4a0f0c);--bg2:light-dark(#a51e17,#380b09);--ink:#fff8ec;--muted:light-dark(#ffd9cf,#e8b9ad);--paper:light-dark(#fffdf6,#fbf4e4);--pt:#1d1a17;--line:#1d1a17;--yellow:#ffcf2e;--green:#22a04b;--felt:light-dark(#1f9a4a,#146b33);--blue:#2a7de1;--purple:#8a4fd8;--orange:#ff8a1f;--pink:#ff4f8b;--red:#e2231a;--hand:'Gochi Hand','Patrick Hand',cursive}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg) radial-gradient(circle at 20% 10%,rgba(255,255,255,.08) 0 2px,transparent 3px) 0 0/26px 26px;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+header{padding:14px 14px 4px;max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+h1{font:400 clamp(30px,7vw,48px)/1 var(--hand);margin:0;color:var(--yellow);text-shadow:3px 3px 0 var(--line)}
+h2{font:400 28px/1.05 var(--hand);margin:0 0 8px}
+h3{font:400 22px/1.1 var(--hand);margin:0}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+main{max-width:1240px;margin:auto;padding:0 12px 40px}
+button{font:inherit;font-weight:800;min-height:44px;padding:8px 18px;border-radius:14px;border:3px solid var(--line);cursor:pointer;background:var(--yellow);color:var(--line);box-shadow:3px 3px 0 var(--line)}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+button.ghost{background:var(--paper);color:var(--line)}
+header button{min-height:40px;padding:6px 12px;font-size:14px}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+input,textarea,select{font:inherit;font-size:16px;width:100%;border-radius:12px;border:3px solid var(--line);padding:10px 12px;background:#fff;color:var(--pt)}
+textarea{min-height:120px;resize:vertical}
+label{font-weight:800;display:block;margin:12px 0 4px}
+.note{font-size:14px;color:#5b524a}
+.hide{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.steps{display:flex;gap:6px;overflow-x:auto;margin:8px 0 10px;padding:2px 2px 6px}
+.steps span{flex:none;font:400 16px/1 var(--hand);padding:7px 12px;border-radius:999px;background:var(--bg2);color:var(--muted);border:2px solid transparent}
+.steps span.on{background:var(--yellow);color:var(--line);border-color:var(--line)}
+.steps span.done{color:var(--ink)}
+.layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--paper);color:var(--pt);border:3px solid var(--line);border-radius:20px;padding:16px;box-shadow:5px 5px 0 var(--line)}
+.panel .note{color:#5b524a}
+/* the board */
+.board{position:relative;width:100%;max-width:min(600px,75vh);margin:12px auto 20px;aspect-ratio:1/1.12}
+.board{background:url(mantel.jpg) center/cover;border:4px solid var(--line);border-radius:26px;box-shadow:6px 6px 0 var(--line)}
+.rim{position:absolute;inset:11% 8% 15%;border-radius:50%;background:var(--yellow);border:4px solid var(--line);box-shadow:6px 8px 0 var(--line)}
+.felt{position:absolute;inset:5%;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.18),transparent 60%),var(--felt);border:3px dashed rgba(0,0,0,.35)}
+.center{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:46%;text-align:center;color:#fff;display:flex;flex-direction:column;align-items:center;gap:6px}
+.center .ph{font:400 clamp(18px,4.5vw,26px)/1 var(--hand);text-shadow:2px 2px 0 rgba(0,0,0,.4)}
+.center .sm{font-size:12px;opacity:.9;line-height:1.25}
+.pile{position:relative;width:clamp(38px,11vw,58px);aspect-ratio:5/7}
+.pile i{position:absolute;inset:0;border-radius:6px;border:2px solid var(--line);background:repeating-linear-gradient(45deg,var(--red) 0 6px,#c21a12 6px 12px)}
+.pile i:nth-child(2){transform:translate(3px,-3px) rotate(4deg)}.pile i:nth-child(3){transform:translate(6px,-6px) rotate(-3deg)}
+.ccard{background:#fff;color:var(--pt);border:3px solid var(--line);border-radius:10px;padding:6px 8px;font:400 clamp(15px,4vw,20px)/1.05 var(--hand);transform:rotate(-3deg);box-shadow:3px 3px 0 var(--line);max-width:100%}
+.ccard img{display:block;width:70px;aspect-ratio:1;object-fit:cover;margin:0 auto 4px;border-radius:6px}
+.mini-coin{width:54px;height:54px;border-radius:50%;background:var(--yellow);border:3px solid var(--line);display:flex;align-items:center;justify-content:center;font:400 16px var(--hand);color:var(--line)}
+.seatT{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;width:30%;text-align:center;cursor:pointer;background:none;border:0;box-shadow:none;padding:0;min-height:0;color:var(--ink);font-weight:400}
+.seatT:active{transform:translate(-50%,-50%)}
+.tok{width:clamp(44px,12vw,64px);aspect-ratio:1;border-radius:50%;border:3px solid var(--line);display:flex;align-items:center;justify-content:center;font:400 clamp(20px,5.5vw,30px)/1 var(--hand);color:#fff;background:var(--c);box-shadow:3px 3px 0 var(--line)}
+.seatT.act .tok{outline:4px solid #fff;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{outline-color:var(--yellow);transform:scale(1.07)}}
+.nm{font:400 clamp(14px,3.8vw,18px)/1.05 var(--hand);background:var(--line);color:#fff;padding:2px 8px;border-radius:8px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.fan{display:flex;justify-content:center;margin-top:2px}
+.mc{width:clamp(22px,6.5vw,34px);aspect-ratio:5/7;border-radius:4px;border:2px solid var(--line);background:#fff;margin:0 -3px;overflow:hidden;font:800 10px/1 Nunito,sans-serif;color:var(--line);display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px}
+.mc:nth-child(1){transform:rotate(-12deg) translateY(2px)}.mc:nth-child(3){transform:rotate(12deg) translateY(2px)}
+.mc.back{background:repeating-linear-gradient(45deg,var(--red) 0 5px,#c21a12 5px 10px)}
+.mc.used{background:#c9c2b6}
+.mc img{width:100%;height:100%;object-fit:cover}
+.sp{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
+.sp span{font:800 11px/1.3 Nunito,sans-serif;background:var(--pink);color:#fff;border:2px solid var(--line);border-radius:999px;padding:0 6px}
+@media(prefers-reduced-motion:reduce){.seatT.act .tok{animation:none}.coin.spin{animation:none}.card.marked{transform:none}}
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.card{background:#fff;color:var(--pt);border-radius:12px;padding:8px;border:3px solid var(--line);box-shadow:3px 3px 0 var(--line);font:400 18px/1.05 var(--hand);min-height:84px;position:relative;text-align:left;cursor:default}
+.card::before{content:'';display:block;height:8px;border-radius:4px;background:var(--c,var(--green));margin-bottom:6px}
+.card small{display:block;font:800 11px/1.2 Nunito,sans-serif;color:#7a6f64;margin-bottom:3px}
+.card img{display:block;width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:8px;margin-bottom:6px;background:#fff;border:2px solid var(--line)}
+.cards .card:nth-child(1){transform:rotate(-2deg)}.cards .card:nth-child(3){transform:rotate(2deg)}
+.card.back{background:repeating-linear-gradient(45deg,var(--red) 0 8px,#c21a12 8px 16px);color:transparent}
+.card.played{opacity:.55}
+.card.pick{cursor:pointer}
+.card.marked{outline:4px solid var(--pink);transform:translateY(-6px) rotate(0)!important}
+.big .card{font-size:23px;min-height:120px;padding:12px}
+.drawBtn{min-height:34px;padding:3px 10px;font-size:13px;margin-top:8px;width:100%;box-shadow:2px 2px 0 var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{background:var(--pink);color:#fff;font-weight:800;border-radius:999px;padding:2px 12px;font-size:14px;border:2px solid var(--line)}
+/* stories */
+.tales{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.tale{background:var(--paper);color:var(--pt);border:3px solid var(--line);border-radius:18px;padding:14px;box-shadow:4px 4px 0 var(--line);scroll-margin-top:12px}
+.tale .head{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.tale .tok{width:40px;font-size:20px;box-shadow:2px 2px 0 var(--line)}
+.story{font-size:15px;max-height:320px;overflow:auto}
+.story p{margin:0 0 8px}
+.story .syn{font-style:italic;color:#6b6157}
+.story .tag{font:400 15px/1.2 var(--hand);color:var(--red);display:block}
+.rules ol{padding-left:20px;margin:6px 0}.rules li{margin-bottom:6px}
+/* phases */
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
+.col{background:#fff;border:3px solid var(--line);border-radius:14px;padding:10px}
+.col b{display:block;margin-bottom:6px;font:400 20px var(--hand)}
+.slots{display:flex;flex-wrap:wrap;gap:6px}
+.slot{min-width:46px;min-height:44px;border-radius:10px;background:var(--purple);color:#fff;padding:4px 10px;box-shadow:2px 2px 0 var(--line);font:400 20px var(--hand)}
+.slot.taken{background:#9b948a}
+.slot.mine{background:var(--pink)}
+.slot.open{background:var(--green)}
+.coin{width:120px;height:120px;border-radius:50%;background:var(--yellow);border:4px solid var(--line);display:flex;align-items:center;justify-content:center;font:400 30px var(--hand);color:var(--line);margin:10px auto;box-shadow:4px 5px 0 var(--line)}
+.coin.spin{animation:spin .9s ease-out}
+@keyframes spin{from{transform:rotateY(0)}to{transform:rotateY(1440deg)}}
+.vote{display:grid;gap:10px}
+.vote label{margin:0;font-weight:400;display:flex;gap:10px;align-items:flex-start;background:#fff;border:3px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
+.vote input{width:auto;margin-top:4px;accent-color:var(--red)}
+.vote .t{font:400 19px/1.1 var(--hand);display:block}
+.vote .s{font-size:14px;max-height:9em;overflow:auto;white-space:pre-wrap;display:block}
+.winner{background:var(--yellow);border:3px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;font:400 22px/1.1 var(--hand)}
+.think{color:#6b6157;font-style:italic}
+/* workshop */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;margin-top:12px}
+.gallery .card{cursor:pointer;min-height:150px;transform:none!important}
+.gallery .blank{display:flex;align-items:center;justify-content:center;aspect-ratio:5/7;border:2px dashed #b4aa9c;border-radius:8px;margin-bottom:6px;font:400 15px var(--hand);color:#8a7f72;text-align:center;padding:6px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9;padding:8px}
+.ed{background:var(--paper);color:var(--pt);border:3px solid var(--line);border-radius:18px;padding:12px;max-width:560px;width:100%;max-height:100%;overflow:auto}
+.ed canvas{display:block;width:min(100%,300px);aspect-ratio:5/7;margin:8px auto;background:#fff;border-radius:12px;border:3px solid var(--line);touch-action:none;cursor:crosshair}
+.pal{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.pal button{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;box-shadow:none;border:3px solid var(--line)}
+.pal button.on{outline:3px solid var(--pink);outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.tools button{min-height:40px;padding:6px 10px;font-size:14px;box-shadow:2px 2px 0 var(--line)}
+.tools button.on{background:var(--pink);color:#fff}
+.badge{width:64px;height:64px;border-radius:50%;background:#fff;border:3px solid var(--line);box-shadow:3px 3px 0 var(--line);object-fit:cover;flex:none}
+.medal{width:min(100%,190px);aspect-ratio:1;border-radius:50%;background:#fff;border:4px solid var(--line);box-shadow:4px 4px 0 rgba(0,0,0,.35);object-fit:cover}
+.hero{margin:-16px -16px 14px;position:relative;border-radius:17px 17px 0 0;overflow:hidden}
+.hero img{display:block;width:100%;height:clamp(220px,42vw,320px);object-fit:cover;object-position:50% 38%}
+.hero figcaption{position:relative;margin:-24px 12px 12px;background:var(--yellow);color:var(--line);border:3px solid var(--line);border-radius:12px;padding:6px 10px;font:400 clamp(16px,4.2vw,20px)/1.15 var(--hand);box-shadow:3px 3px 0 var(--line);transform:rotate(-1deg)}
+.hands{display:grid;gap:12px;margin:0 0 16px}
+.hand{background:var(--bg2);border:3px solid var(--line);border-radius:16px;padding:8px 10px 10px;box-shadow:4px 4px 0 var(--line)}
+.hand.act{border-color:var(--yellow);box-shadow:4px 4px 0 var(--line),0 0 0 3px var(--yellow)}
+.hand .hh{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.hand .tok{width:34px;font-size:18px;box-shadow:2px 2px 0 var(--line)}
+.hand h3{color:var(--ink);font-size:20px}
+.hand .cards{margin:0;gap:8px}
+.hand .card{font-size:clamp(13px,3.6vw,17px);min-height:70px;padding:6px}
+.hand .card small{font-size:10px}
+.hand .card::before{height:6px;margin-bottom:4px}
+.hand .card.back{min-height:90px}
+.hand .card img{aspect-ratio:1/1;object-position:50% 25%}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.1 · el tablero</p></div></div>
+  <div class="row" style="margin:0"><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
+</header>
+<main>
+  <section id="galView" class="panel hide"></section>
+  <div class="steps" id="steps"></div>
+  <div class="layout" id="gameView">
+    <div><div class="board" id="board"></div><div class="hands" id="hands"></div></div>
+    <section class="panel" id="action"></section>
+  </div>
+  <section class="tales" id="table"></section>
+</main>
+<script>
+{
+const DECK=[
+ ['Victoria','ccm'],['Una visión','ccm'],['Una misión difícil','ccm'],['Una marca por vida','ccm'],['Una gran travesía','ccm'],['Una enseñanza','ccm'],['Una despedida','ccm'],['Una derrota','ccm'],['Un don o regalo mágico','ccm'],['Un dilema','ccm'],['Traición','ccm'],['Separación','ccm'],['Sacrificio por otro','ccm'],['Romper una promesa','ccm'],['Robo','ccm'],['Rescate','ccm'],['Prohibición','ccm'],['Persecución','ccm'],['Opresión','ccm'],['Mantener o revelar un secreto','ccm'],['Lucha por lo justo','ccm'],['Locura de amor','ccm'],['Liberación','ccm'],['La palabra dulce','ccm'],['Injuria o mentira','ccm'],['Infatuación u obsesión','ccm'],['Humillación','ccm'],['Hacer una promesa','ccm'],['Gran pérdida','ccm'],['Gloria','ccm'],['Engaño','ccm'],['Encuentro fortuito','ccm'],['Emparejamiento o matrimonio','ccm'],['Embarazo o plantar una semilla','ccm'],['El antagonista es revelado','ccm'],['Desilusión','ccm'],['Declaración de un reto','ccm'],['De incógnito','ccm'],['Cumplir una promesa','ccm'],['Creación','ccm'],['Confrontando al antagonista','ccm'],['Celebración','ccm'],['Breakthrough','ccm'],['Arriesgándolo todo','ccm'],['Amigo de por vida','ccm'],['Alianza','ccm'],['Alejamiento','ccm'],['Al infinito','ccm'],['Calumnia','ccm'],['Un gran sacrificio','ccm'],['Un mensaje divino','ccm'],['Claridad o conciencia','ccm'],['Perder el camino','ccm'],['Acusación falsa','ccm'],['Deseo insensato','ccm'],['Hambruna','ccm'],['Contemplación','ccm'],
+ ['Transgresión','propp'],['Complicidad','propp'],['Fechoría','propp'],['Mediación','propp'],['Partida','propp'],['Prueba','propp'],['Reacción del héroe','propp'],['Lucha','propp'],['Enmienda','propp'],['Regreso','propp'],['Socorro','propp'],['Fingimiento','propp'],['Reconocimiento','propp'],['Transfiguración','propp'],['Castigo','propp'],
+ ['Disfraz','taller'],['Escudo','taller'],['Marca','taller'],['Combate','taller'],['Camino a la libertad','taller'],['El héroe aparece','taller'],['Unión','taller'],['Descubrimiento','taller'],['Reparación','taller'],['Transformación','taller'],['Auxilio','taller'],['Dicha absoluta','taller'],['Carencia','taller'],['Libertad','taller']
+];
+const BANK=['perro','casa','bruja','poeta','montaña','tortuga','reloj','canoa','espejo','abuela','llave','jaguar','sombrero','luna','río','violín','semilla','puerta','hormiga','piedra','tijeras','nube','barco','pan','pluma','escalera','farol','anzuelo','caracol','vela','cometa','tambor','hamaca','cuchara','mapa','colibrí','rana','campana','panadero','pescador','zapato','gallina','maleta','tren','árbol','pozo','corona','serpiente','guitarra','cartero'];
+const VOICES=['Claude Río','Claude Viento','Claude Fuego','Claude Tierra'];
+const PHASES=[['setup','Mesa','Table'],['chispas','Chispas','Sparks'],['cards','Cartas','Cards'],['r0','Ronda 1','Round 1'],['r1','Ronda 2','Round 2'],['r2','Ronda 3','Round 3'],['coin','Cara o sello','Heads or tails'],['retell','Recontar','Retell'],['vote','Votar','Vote'],['end','Plenaria','Plenary']];
+const LET='ABCDEFGHIJKL';
+let LANG='es';try{LANG=localStorage.getItem('ccm-lang')||'es'}catch(e){}
+const T=(es,en)=>LANG==='en'?en:es;
+const EN={"Victoria": "Victory", "Una visión": "A vision", "Una misión difícil": "A difficult mission", "Una marca por vida": "A lifelong mark", "Una gran travesía": "A great journey", "Una enseñanza": "A teaching", "Una despedida": "A farewell", "Una derrota": "A defeat", "Un don o regalo mágico": "A magical gift", "Un dilema": "A dilemma", "Traición": "Betrayal", "Separación": "Separation", "Sacrificio por otro": "Sacrifice for another", "Romper una promesa": "Breaking a promise", "Robo": "Theft", "Rescate": "Rescue", "Prohibición": "Prohibition", "Persecución": "Pursuit", "Opresión": "Oppression", "Mantener o revelar un secreto": "Keeping or revealing a secret", "Lucha por lo justo": "Fighting for what is right", "Locura de amor": "Madness of love", "Liberación": "Liberation", "La palabra dulce": "The sweet word", "Injuria o mentira": "Insult or lie", "Infatuación u obsesión": "Infatuation or obsession", "Humillación": "Humiliation", "Hacer una promesa": "Making a promise", "Gran pérdida": "Great loss", "Gloria": "Glory", "Engaño": "Deceit", "Encuentro fortuito": "Chance encounter", "Emparejamiento o matrimonio": "Pairing or marriage", "Embarazo o plantar una semilla": "Pregnancy or planting a seed", "El antagonista es revelado": "The antagonist is revealed", "Desilusión": "Disillusion", "Declaración de un reto": "Declaring a challenge", "De incógnito": "Incognito", "Cumplir una promesa": "Fulfilling a promise", "Creación": "Creation", "Confrontando al antagonista": "Confronting the antagonist", "Celebración": "Celebration", "Breakthrough": "Breakthrough", "Arriesgándolo todo": "Risking it all", "Amigo de por vida": "Friend for life", "Alianza": "Alliance", "Alejamiento": "Going away", "Al infinito": "To infinity", "Calumnia": "Slander", "Un gran sacrificio": "A great sacrifice", "Un mensaje divino": "A divine message", "Claridad o conciencia": "Clarity or awareness", "Perder el camino": "Losing the way", "Acusación falsa": "False accusation", "Deseo insensato": "Unwise wish", "Hambruna": "Famine", "Contemplación": "Contemplation", "Transgresión": "Transgression", "Complicidad": "Complicity", "Fechoría": "Villainy", "Mediación": "Mediation", "Partida": "Departure", "Prueba": "Proof", "Reacción del héroe": "The hero's reaction", "Lucha": "Fight", "Enmienda": "Amends", "Regreso": "Return", "Socorro": "Help", "Fingimiento": "Pretense", "Reconocimiento": "Recognition", "Transfiguración": "Transfiguration", "Castigo": "Punishment", "Disfraz": "Disguise", "Escudo": "Shield", "Marca": "Mark", "Combate": "Combat", "Camino a la libertad": "Road to freedom", "El héroe aparece": "The hero appears", "Unión": "Union", "Descubrimiento": "Unveiling", "Reparación": "Reparation", "Transformación": "Transformation", "Auxilio": "Aid", "Dicha absoluta": "Absolute joy", "Carencia": "Lack", "Libertad": "Freedom"};
+const cn=n=>LANG==='en'?(EN[n]||n):n;
+const BANK_EN=['dog','house','witch','poet','mountain','turtle','clock','canoe','mirror','grandmother','key','jaguar','hat','moon','river','violin','seed','door','ant','stone','scissors','cloud','boat','bread','feather','ladder','lantern','fishhook','snail','candle','kite','drum','hammock','spoon','map','hummingbird','frog','bell','baker','fisherman','shoe','hen','suitcase','train','tree','well','crown','snake','guitar','postman'];
+const VOICES_EN=['Claude River','Claude Wind','Claude Fire','Claude Earth'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const KEY='ccm-v1';
+const BUILT={'Prueba':'cartas/prueba.jpg','Lucha':'cartas/lucha.jpg','Disfraz':'cartas/disfraz.jpg','Escudo':'cartas/escudo.jpg','Marca':'cartas/marca.jpg','Combate':'cartas/combate.jpg','Camino a la libertad':'cartas/libertad.jpg','Transgresión':'cartas/transgresion.jpg','Al infinito':'cartas/al-infinito.jpg','Un don o regalo mágico':'cartas/regalo-magico.jpg','Regreso':'cartas/regreso.jpg','Cumplir una promesa':'cartas/cumplir-promesa.jpg','Deseo insensato':'cartas/deseo-insensato.jpg','Amigo de por vida':'cartas/amigo-de-por-vida.jpg','Partida':'cartas/partida.jpg','Socorro':'cartas/socorro.jpg','Engaño':'cartas/engano.jpg','El héroe aparece':'cartas/heroe-aparece.jpg','Unión':'cartas/union.jpg','Alejamiento':'cartas/alejamiento.jpg','Emparejamiento o matrimonio':'cartas/matrimonio.jpg','Descubrimiento':'cartas/descubrimiento.jpg','Reparación':'cartas/reparacion.jpg','Transformación':'cartas/transformacion.jpg','Complicidad':'cartas/complicidad.jpg','Dicha absoluta':'cartas/dicha-absoluta.jpg','Castigo':'cartas/castigo.jpg','Carencia':'cartas/carencia.jpg','Libertad':'cartas/libertad-sola.jpg'};
+const artOf=n=>ART[n]||BUILT[n];
+let ART={},showGal=false,G=null,sample=null,dict=null,busy=false,lastTA=null,marked=new Set(),pick={l:null,n:null};
+
+function loadArt(){try{ART=JSON.parse(localStorage.getItem('ccm-art')||'{}')||{}}catch(e){ART={}}}
+function saveArt(){try{localStorage.setItem('ccm-art',JSON.stringify(ART));return true}catch(e){return false}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}}
+const phaseId=()=>G?(G.phase==='round'?'r'+G.round:G.phase):'setup';
+const cardName=i=>cn(DECK[i][0]);
+const N=()=>G.players.length;
+const human=()=>G.players.findIndex(p=>p.human);
+
+function drawSteps(){
+ const cur=PHASES.findIndex(p=>p[0]===phaseId());
+ $('steps').innerHTML=PHASES.map((p,i)=>`<span class="${i===cur?'on':i<cur?'done':''}">${T(p[1],p[2])}</span>`).join('');
+}
+function cardHTML(i,opts={}){
+ const d=DECK[i],art=artOf(d[0]);
+ return `<div class="card ${opts.cls||''}" ${opts.idx!=null?`data-k="${opts.idx}" tabindex="0" role="button"`:''} style="--c:${SRC[d[1]][1]}">${art?`<img src="${esc(art)}" alt="">`:''}<small>${opts.label||T(SRC[d[1]][0],SRC[d[1]][2])}</small>${esc(cn(d[0]))}${opts.draw?`<button class="ghost drawBtn" data-draw="${i}">${art?T('Volver a dibujar','Redraw'):T('Dibujar','Draw')}</button>`:''}</div>`;
+}
+function storyHTML(p){
+ if(!p.parts.length)return '';
+ return p.parts.map((x,r)=>`<p><span class="tag">${T('Ronda','Round')} ${r+1} · ${esc(cardName(p.cards[r]))}</span>${x.syn?`<span class="syn">${esc(x.syn)}</span><br>`:''}${esc(x.text)}</p>`).join('');
+}
+const SRC={ccm:['CCM','var(--green)','CCM'],propp:['Propp','var(--purple)','Propp'],taller:['Taller','var(--orange)','Workshop']};
+const SEATC=['var(--red)','var(--blue)','var(--purple)','var(--orange)','var(--green)'];
+function drawBoard(){
+ const ps=G?G.players:[{name:T('Tú','You'),human:true,cards:[],chispas:[]}];
+ const n=ps.length;
+ const showCards=G&&['round','coin','retell','vote','end'].includes(G.phase);
+ const seats=ps.map((p,i)=>{
+  const ang=(90+i*360/n)*Math.PI/180;const x=50+40*Math.cos(ang),y=47+37*Math.sin(ang);
+  const act=G&&((G.phase==='round'&&G.order[G.turn]===i)||(G.phase==='retell'&&G.order[G.rturn]===i));
+  const fan=p.cards.length?`<div class="fan">${p.cards.map((c,r)=>{const vis=showCards||p.human||p.swapped,art=vis&&artOf(DECK[c][0]);return `<span class="mc ${vis?'':'back'} ${G.phase==='round'&&r<G.round?'used':''}" title="${vis?esc(cn(DECK[c][0])):''}">${art?`<img src="${esc(art)}" alt="">`:(vis?r+1:'')}</span>`}).join('')}</div>`:'';
+  const sp=p.chispas.length?`<div class="sp">${p.chispas.map(c=>`<span>${esc(c)}</span>`).join('')}</div>`:'';
+  return `<button class="seatT ${act?'act':''}" data-seat="${i}" style="left:${x}%;top:${y}%;--c:${SEATC[i%5]}" aria-label="${esc(p.name)}"><span class="tok">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><span class="nm">${esc(p.name)}</span>${fan}${sp}</button>`;
+ }).join('');
+ let mid='';const ph=G?G.phase:'setup';const left=G&&G.deck?G.deck.length:DECK.length;
+ const pile=`<div class="pile"><i></i><i></i><i></i></div>`;
+ if(ph==='setup')mid=`<img class="medal" src="logo.jpg" alt=""><div class="sm">${DECK.length} ${T('funciones en el mazo','functions in the deck')}</div>`;
+ else if(ph==='chispas')mid=`<div class="ph">${T('Las chispas','The sparks')}</div><div class="sm">${T('Pide una letra y un número','Ask for a letter and a number')}</div>`;
+ else if(ph==='cards')mid=`${pile}<div class="ph">${T('Tres cartas','Three cards')}</div><div class="sm">${left} ${T('en el mazo · un solo cambio','in the deck · one trade only')}</div>`;
+ else if(ph==='round'){const p=G.players[G.order[G.turn]],c=DECK[p.cards[G.round]][0],art=artOf(c);mid=`<div class="ph">${T('Ronda','Round')} ${G.round+1}</div><div class="ccard">${art?`<img src="${esc(art)}" alt="">`:''}${esc(cn(c))}</div><div class="sm">${T('cuenta','telling:')} ${esc(p.name)}</div>`}
+ else if(ph==='coin')mid=`<div class="mini-coin">${G.coin?(G.coin==='cara'?T('Cara','Heads'):T('Sello','Tails')):'?'}</div><div class="ph">${T('Cara o sello','Heads or tails')}</div>`;
+ else if(ph==='retell')mid=`<div class="mini-coin">${G.coin==='cara'?'→':'←'}</div><div class="ph">${T('Recontar','Retell')}</div><div class="sm">${T('los cuentos pasan a la','stories pass to the')} ${G.coin==='cara'?T('derecha','right'):T('izquierda','left')}</div>`;
+ else if(ph==='vote')mid=`<div class="ph">${T('¿El mejor cuento?','The best story?')}</div><div class="sm">${G.players.length*2} ${T('cuentos en la mesa','stories on the table')}</div>`;
+ else mid=`<div class="ph">${T('¡A la plenaria!','To the plenary!')}</div>`;
+ $('board').innerHTML=`<div class="rim"><div class="felt"></div></div><div class="center">${mid}</div>${seats}`;
+}
+function drawHands(){
+ if(!G||!G.players.some(p=>p.cards.length)){$('hands').innerHTML='';return}
+ const showCards=['round','coin','retell','vote','end'].includes(G.phase);
+ $('hands').innerHTML=G.players.map((p,i)=>{
+  const act=(G.phase==='round'&&G.order[G.turn]===i)||(G.phase==='retell'&&G.order[G.rturn]===i);
+  const vis=showCards||p.human||p.swapped;
+  return `<div class="hand ${act?'act':''}"><div class="hh"><span class="tok" style="--c:${SEATC[i%5]}">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><h3>${esc(p.name)}</h3></div>
+  <div class="cards">${p.cards.map((c,r)=>vis?cardHTML(c,{cls:G.phase==='round'&&r<G.round?'played':'',label:T(`${r+1}ª carta`,`Card ${r+1}`)}):`<div class="card back"></div>`).join('')}</div></div>`}).join('');
+}
+function drawTable(){
+ drawBoard();drawHands();
+ if(!G||G.phase==='setup'){$('table').innerHTML=rulesHTML();return}
+ $('table').innerHTML=G.players.map((p,i)=>{
+  const ret=p.retell?`<p class="note" style="margin:8px 0 4px">${T('Recuenta el cuento de','Retells the story of')} ${esc(G.players[p.retellOf].name)}:</p><div class="story"><p style="white-space:pre-wrap">${esc(p.retell)}</p></div>`:'';
+  const body=p.parts.length?`<div class="story">${storyHTML(p)}</div>`:`<p class="note">${T('Su cuento aparecerá aquí.','Their story will appear here.')}</p>`;
+  return `<div class="tale" id="tale${i}"><div class="head"><span class="tok" style="--c:${SEATC[i%5]}">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><h3>${esc(p.name)}</h3></div>${body}${ret}</div>`}).join('');
+}
+function rulesHTML(){
+ if(LANG==='en')return `<div class="tale rules" style="grid-column:1/-1"><h2>How to play</h2><ol>
+ <li><b>Cards.</b> Each player gets three function cards. You may trade one, two or three, once only. Then they stay face up for everyone to see.</li>
+ <li><b>Sparks.</b> Each player offers three or four concrete nouns (dog, house, witch, poet). They are shuffled into two columns, one of letters and one of numbers. Each player asks for a letter and a number: those are their two sparks.</li>
+ <li><b>Round 1.</b> "Once upon a time…" With your sparks in mind, tell until you reach your first function. Don't name it: create the situation. Then stop.</li>
+ <li><b>Round 2.</b> Give a synopsis of your story and jump to your second card.</li>
+ <li><b>Round 3.</b> Synopsis of the first two, and with your third card you conclude.</li>
+ <li><b>Heads or tails.</b> Heads, stories pass to the right; tails, to the left. You receive your neighbour's cards (in order) and sparks and retell their story, which is now yours: change the ending, the colour, anything.</li>
+ <li><b>Vote.</b> Each table produces twice as many stories as players. The best one goes to the plenary.</li></ol></div>`;
+ return `<div class="tale rules" style="grid-column:1/-1"><h2>Cómo se juega</h2><ol>
+ <li><b>Cartas.</b> Cada jugador recibe tres cartas de función. Puede cambiar una, dos o tres, una sola vez. Después quedan boca arriba para todos.</li>
+ <li><b>Chispas.</b> Cada jugador aporta tres o cuatro sustantivos concretos (perro, casa, bruja, poeta). Se reparten al azar en dos columnas, una de letras y otra de números. Cada jugador pide una letra y un número, y esas son sus dos chispas.</li>
+ <li><b>Ronda 1.</b> "Había una vez…" Con tus chispas en la cabeza, cuentas hasta llegar a tu primera función. No la nombras: creas la situación. Y paras.</li>
+ <li><b>Ronda 2.</b> Sinopsis de tu cuento y saltas a la segunda carta.</li>
+ <li><b>Ronda 3.</b> Sinopsis de las dos primeras y, con la tercera carta, concluyes.</li>
+ <li><b>Cara o sello.</b> Cara, los cuentos pasan a la derecha; sello, a la izquierda. Recibes las cartas (en su orden) y las chispas de tu vecino y recuentas su cuento, que ahora es tuyo: puedes cambiar el final, el color, lo que quieras.</li>
+ <li><b>Votación.</b> De cada mesa salen el doble de cuentos que jugadores. Se escoge el mejor, que va a la plenaria.</li></ol></div>`;
+}
+
+/* ---------- Claude ---------- */
+async function ask(prompt,tier){
+ if(!sample)throw {code:'no_sample'};
+ return await sample.json(prompt,{modelTier:tier||'default'});
+}
+const styleTxt=()=>LANG==='en'?'Write in English (all output text in English), in the voice of an oral tale told aloud in a workshop: simple, concrete, surprising, with vivid images. No titles or markdown.':'Escribe en español, con voz de cuento oral contado en voz alta en un taller: sencilla, concreta, sorprendente, con imágenes vivas. Sin títulos ni markdown.';
+
+/* ---------- phases ---------- */
+function render(){
+ $('galView').classList.toggle('hide',!showGal);$('gameView').classList.toggle('hide',showGal);$('table').classList.toggle('hide',showGal);$('steps').classList.toggle('hide',showGal);
+ $('galBtn').textContent=showGal?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=T('Nueva partida','New game');$('langBtn').textContent=T('English','Español');$('subT').textContent=T('Prototipo v2.1 · el tablero','Prototype v2.1 · the board');document.documentElement.lang=LANG;
+ if(showGal){renderGallery();return}
+ drawSteps();drawTable();
+ const a=$('action');
+ const ph=G?G.phase:'setup';
+ if(ph==='setup')a.innerHTML=`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.')}</figcaption></figure><h2>${T('La mesa','The table')}</h2>
+  <label for="pname">${T('Tu nombre','Your name')}</label><input id="pname" value="${T('Yaroka','')}" maxlength="40">
+  <label for="nC">${T('¿Cuántas voces de Claude en la mesa?','How many Claude voices at the table?')}</label>
+  <select id="nC"><option value="1">1 (${T('dos jugadores','two players')})</option><option value="2" selected>2 (${T('tres jugadores','three players')})</option><option value="3">3 (${T('cuatro jugadores','four players')})</option><option value="4">4 (${T('cinco jugadores','five players')})</option></select>
+  <label for="nouns">${T('Tus sustantivos (3 o 4, concretos, separados por comas)','Your nouns (3 or 4, concrete, separated by commas)')}</label>
+  <input id="nouns" placeholder="${T('perro, casa, bruja, poeta','dog, house, witch, poet')}" maxlength="200">
+  <div class="row"><button id="go">${T('Sentarse a la mesa','Sit at the table')}</button></div><p class="note" id="msg"></p>`;
+ else if(ph==='chispas')renderChispas(a);
+ else if(ph==='cards')renderCards(a);
+ else if(ph==='round')renderRound(a);
+ else if(ph==='coin')renderCoin(a);
+ else if(ph==='retell')renderRetell(a);
+ else if(ph==='vote')renderVote(a);
+ else if(ph==='end')renderEnd(a);
+ bindMic();
+}
+
+async function startGame(){
+ const name=($('pname').value.trim()||T('Tú','You')).slice(0,40);
+ const nouns=$('nouns').value.split(/[,;\n]+/).map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,4);
+ if(nouns.length<3){$('msg').textContent=T('Escribe al menos tres sustantivos concretos.','Write at least three concrete nouns.');return}
+ const nc=+$('nC').value;
+ const players=[{name,human:true,nouns,chispas:[],cards:[],parts:[],swapped:false}];
+ for(let i=0;i<nc;i++)players.push({name:(LANG==='en'?VOICES_EN:VOICES)[i],human:false,nouns:[],chispas:[],cards:[],parts:[],swapped:false});
+ G={lang:LANG,phase:'chispas',players,round:0,turn:0,order:[],grid:null,picks:{},coin:null,votes:{}};
+ $('go').disabled=true;$('msg').textContent=T('Las voces de Claude están pensando sus sustantivos…','The Claude voices are thinking of their nouns…');
+ let got=null;
+ try{const r=await ask(`Juego de cuentos. Cada uno de estos ${nc} jugadores debe aportar 4 sustantivos concretos y no abstractos ${T('en español (personas, animales, objetos, lugares; por ejemplo perro, casa, bruja, poeta)','EN INGLÉS / in English (people, animals, objects, places; e.g. dog, house, witch, poet)')}, variados y que no estén en esta lista: ${nouns.join(', ')}. Responde solo con JSON: {"players":[["s1","s2","s3","s4"], ...]} con ${nc} listas.`,'quick');got=r.players}catch(e){}
+ const used=new Set(nouns);
+ players.slice(1).forEach((p,i)=>{
+  let l=(got&&Array.isArray(got[i])?got[i]:[]).map(s=>String(s).trim().toLowerCase()).filter(s=>s&&s.length<30&&!used.has(s)).slice(0,4);
+  for(const b of shuffle(LANG==='en'?BANK_EN:BANK)){if(l.length>=4)break;if(!used.has(b)&&!l.includes(b))l.push(b)}
+  l.forEach(s=>used.add(s));p.nouns=l;
+ });
+ let all=shuffle(players.flatMap(p=>p.nouns));
+ const BK=LANG==='en'?BANK_EN:BANK;for(const b of shuffle(BK)){if(all.length>=14)break;if(!all.includes(b))all.push(b)}
+ if(all.length%2)all.push(shuffle(BK.filter(b=>!all.includes(b)))[0]);
+ const h=all.length/2;
+ G.grid={L:all.slice(0,h),Nn:all.slice(h)};
+ G.taken={L:[],N:[]};
+ // Claude voices pick by chance
+ players.forEach((p,i)=>{if(!p.human){
+  const l=shuffle([...Array(h).keys()].filter(x=>!G.taken.L.includes(x)))[0];
+  const n=shuffle([...Array(h).keys()].filter(x=>!G.taken.N.includes(x)))[0];
+  G.taken.L.push(l);G.taken.N.push(n);G.picks[i]={l,n};
+ }});
+ save();render();
+}
+
+function renderChispas(a){
+ const h=G.grid.L.length,me=human(),mine=G.picks[me];
+ const slot=(col,x)=>{
+  const tk=col==='L'?G.taken.L:G.taken.N;const label=col==='L'?LET[x]:String(x+1);
+  const owner=Object.entries(G.picks).find(([i,p])=>p[col==='L'?'l':'n']===x);
+  const open=!!mine;
+  const word=open?(col==='L'?G.grid.L[x]:G.grid.Nn[x]):'';
+  const isMine=mine&&mine[col==='L'?'l':'n']===x, sel=!mine&&pick[col==='L'?'l':'n']===x;
+  return `<button class="slot ${tk.includes(x)&&!isMine?'taken':''} ${isMine||sel?'mine':''} ${open?'open':''}" data-col="${col}" data-x="${x}" ${tk.includes(x)||mine?'disabled':''}>${label}${open?' · '+esc(word):''}</button>`;
+ };
+ a.innerHTML=`<h2>${T('Las chispas','The sparks')}</h2><p class="note">${T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las voces de Claude ya pidieron los suyos (en gris). Pide una letra y un número.','All the nouns at the table are hidden in two columns. The Claude voices already asked for theirs (in grey). Ask for a letter and a number.')}</p>
+ <div class="grid2"><div class="col"><b>${T('Letras','Letters')}</b><div class="slots">${[...Array(h).keys()].map(x=>slot('L',x)).join('')}</div></div>
+ <div class="col"><b>${T('Números','Numbers')}</b><div class="slots">${[...Array(h).keys()].map(x=>slot('N',x)).join('')}</div></div></div>
+ ${mine?`<p>${T('Tus chispas','Your sparks')}: <span class="chip">${esc(G.grid.L[mine.l])}</span> <span class="chip">${esc(G.grid.Nn[mine.n])}</span></p><div class="row"><button id="toCards">${T('Recibir las cartas','Get your cards')}</button></div>`:`<div class="row"><button id="takeCh" ${pick.l==null||pick.n==null?'disabled':''}>${T('Pedir','Ask for')} ${pick.l!=null?LET[pick.l]:'?'}${pick.n!=null?pick.n+1:'?'}</button></div>`}`;
+}
+function takeChispas(){
+ const me=human();G.picks[me]={l:pick.l,n:pick.n};G.taken.L.push(pick.l);G.taken.N.push(pick.n);
+ G.players.forEach((p,i)=>{const k=G.picks[i];p.chispas=[G.grid.L[k.l],G.grid.Nn[k.n]]});
+ save();render();
+}
+function dealCards(){
+ G.deck=shuffle(DECK.map((_,i)=>i));
+ G.players.forEach(p=>{p.cards=G.deck.splice(0,3)});
+ G.phase='cards';marked=new Set();save();render();claudeSwaps();
+}
+async function claudeSwaps(){
+ for(const p of G.players){if(p.human||p.swapped)continue;
+  let idx=[];
+  try{const r=await ask(`Juego de cuentos. Tienes estas chispas (imágenes para inspirar tu cuento): ${p.chispas.join(' y ')}. Tus tres cartas de función, que serán los tres momentos de tu cuento en este orden, son: ${p.cards.map((c,i)=>i+': '+cardName(c)).join('; ')}. Puedes cambiar 0, 1, 2 o 3 cartas una sola vez por cartas al azar. ¿Cuáles cambias para poder contar el mejor cuento? Cambia pocas o ninguna si ya funcionan. Responde solo con JSON: {"swap":[índices]}`,'quick');idx=(r.swap||[]).map(Number).filter(x=>x>=0&&x<3)}catch(e){}
+  idx=[...new Set(idx)];idx.forEach(k=>{p.cards[k]=G.deck.shift()});p.swapped=true;p.swapNote=idx.length?T(`cambió ${idx.length}`,`traded ${idx.length}`):T('se quedó con sus cartas','kept their cards');
+  save();if(G.phase==='cards')render();
+ }
+}
+function renderCards(a){
+ const me=G.players[human()];
+ const others=G.players.filter(p=>!p.human).map(p=>`${esc(p.name)}: ${p.swapped?esc(p.swapNote):T('pensando…','thinking…')}`).join(' · ');
+ a.innerHTML=`<h2>${T('Tus tres cartas','Your three cards')}</h2><p class="note">${me.swapped?T('Estas son tus cartas definitivas. Se juegan en este orden.','These are your final cards. They are played in this order.'):T('Toca las cartas que quieras cambiar (una, dos o tres). Solo se puede cambiar una vez.','Tap the cards you want to trade (one, two or three). You can only trade once.')}</p>
+ <div class="cards big" id="myCards">${me.cards.map((c,i)=>cardHTML(c,{idx:me.swapped?null:i,cls:(me.swapped?'':'pick ')+(marked.has(i)?'marked':''),label:T(`${i+1}ª carta`,`Card ${i+1}`),draw:me.swapped})).join('')}</div>
+ ${me.swapped?`<p class="note">${T('¿Cómo luce para ti cada función? Dibújala antes de empezar, si quieres.','What does each function look like to you? Draw it before you start, if you like.')}</p>`:''}
+ <p>${T('Tus chispas','Your sparks')}: ${me.chispas.map(c=>`<span class="chip">${esc(c)}</span>`).join(' ')}</p>
+ <div class="row">${me.swapped?'':`<button id="swapBtn">${marked.size?T(`Cambiar ${marked.size}`,`Trade ${marked.size}`):T('Me quedo con estas','Keep these')}</button>`}
+ ${me.swapped?`<button id="toRound" ${G.players.every(p=>p.swapped)?'':'disabled'}>${T('Cartas boca arriba: empezar','Cards face up: start')}</button>`:''}</div>
+ <p class="note">${others}</p>`;
+}
+function doSwap(){const me=G.players[human()];[...marked].forEach(k=>{me.cards[k]=G.deck.shift()});me.swapped=true;marked=new Set();save();render()}
+function startRounds(){
+ const s=Math.random()*N()|0;G.order=[...Array(N()).keys()].map(k=>(s+k)%N());
+ G.phase='round';G.round=0;G.turn=0;save();render();step();
+}
+function cur(){return G.players[G.order[G.turn]]}
+function renderRound(a){
+ const p=cur(),r=G.round,c=cardName(p.cards[r]);
+ const intro=(LANG==='en'?['Once upon a time… With your sparks in mind, tell until you reach your first function. Don\'t name it: create the situation, and stop.','First a synopsis of your story so far. Then jump to your second card.','A synopsis of what happened, and with your third card bring the story to an end.']:['Había una vez… Con tus chispas en la cabeza, cuenta hasta llegar a tu primera función. No la nombres: crea la situación, y para.','Primero una sinopsis de tu cuento hasta aquí. Luego salta a tu segunda carta.','Sinopsis de lo que va, y con tu tercera carta concluye el cuento.'])[r];
+ if(p.human){
+  a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${T('tu turno','your turn')}</h2><p class="note">${intro}</p>
+  <div class="cards big"><div></div>${cardHTML(p.cards[r],{label:T(`${r+1}ª carta`,`Card ${r+1}`),draw:true})}<div></div></div>
+  <p>${T('Chispas','Sparks')}: ${p.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
+  ${r>0?`<label for="syn">${T('Sinopsis','Synopsis')}</label><textarea id="syn" style="min-height:80px" placeholder="${T('Hasta ahora…','So far…')}"></textarea>`:''}
+  <label for="txt">${r===0?T('Tu cuento','Your story'):T('Y entonces…','And then…')}</label><textarea id="txt" placeholder="${r===0?T('Había una vez…','Once upon a time…'):''}"></textarea>
+  <div class="row"><button id="sendTurn">${T('Paso el turno','Pass the turn')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div>`;
+ }else{
+  a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${esc(p.name)}</h2><p class="note">${T('Su carta','Their card')}: <b>${esc(c)}</b></p><p class="think" id="thinkMsg">${T('Está contando…','Telling…')}</p><div id="manual"></div>`;
+ }
+}
+async function step(){
+ if(G.phase!=='round'||busy)return;
+ const p=cur();if(p.human)return;
+ busy=true;
+ const r=G.round,c=cardName(p.cards[r]);
+ const sofar=p.parts.map((x,i)=>`(Ronda ${i+1}, función "${cardName(p.cards[i])}") ${x.text}`).join('\n');
+ const task=[
+  `${T('Empieza con "Había una vez"','Empieza con "Once upon a time"')} y, usando tus dos chispas como imágenes, cuenta hasta llegar a tu primera función: "${c}". No nombres la función; crea la situación que la hace suceder, y para justo ahí, dejando el cuento abierto. Entre 4 y 7 frases. Deja synopsis vacío.`,
+  `Primero da una sinopsis breve (1 o 2 frases) de tu cuento hasta aquí. Luego salta a tu segunda función: "${c}". No la nombres; haz que suceda, y para. Entre 3 y 6 frases.`,
+  `Primero da una sinopsis breve (1 o 2 frases) de tu cuento hasta aquí. Luego, con tu tercera función, "${c}", lleva el cuento a su conclusión. No la nombres; haz que suceda y termina el cuento. Entre 4 y 7 frases.`][r];
+ const prompt=`Juegas "Creando Cuentos Maravillosos", un juego de cuentos en ronda. Eres ${p.name}. Cada jugador cuenta su propio cuento en tres turnos, guiado por tres cartas de función (en orden: ${p.cards.map(cardName).join(', ')}) y dos chispas: ${p.chispas.join(' y ')}. ${styleTxt()}
+${sofar?'Tu cuento hasta ahora:\n'+sofar+'\n':''}
+Ronda ${r+1} de 3. ${task}
+Responde solo con JSON: {"synopsis":"...","text":"..."}`;
+ try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};
+  busy=false;commit(r===0?'':String(o.synopsis||'').trim(),t);
+ }catch(e){busy=false;manual(T(`Escribe tú el turno de ${p.name} (carta: ${c})`,`Write ${p.name}'s turn yourself (card: ${c})`),(txt)=>commit('',txt),e)}
+}
+function manual(label,done,e){
+ const m=$('manual');if(!m)return;
+ if($('thinkMsg'))$('thinkMsg').textContent=T('Claude no pudo jugar este turno','Claude could not play this turn')+`${e&&e.code?' ('+e.code+')':''}.`;
+ m.innerHTML=`<label for="mtxt">${esc(label)}</label><textarea id="mtxt"></textarea><div class="row"><button id="mgo">${T('Listo','Done')}</button><button class="ghost" id="mretry">${T('Reintentar con Claude','Retry with Claude')}</button></div>`;
+ $('mgo').onclick=()=>{const t=$('mtxt').value.trim();if(t)done(t)};
+ $('mretry').onclick=()=>{m.innerHTML='';if($('thinkMsg'))$('thinkMsg').textContent=T('Está contando…','Telling…');G.phase==='retell'?retellStep():step()};
+}
+function commit(syn,text){
+ cur().parts.push({syn,text});
+ G.turn++;if(G.turn>=N()){G.turn=0;G.round++}
+ if(G.round>=3){G.phase='coin'}
+ save();render();if(G.phase==='round')step();
+}
+function renderCoin(a){
+ a.innerHTML=`<h2>${T('Cara o sello','Heads or tails')}</h2><p class="note">${T('Cara: cada cuento pasa a la derecha. Sello: a la izquierda. Quien lo recibe se queda con sus cartas y sus chispas, y lo recuenta como suyo.','Heads: each story passes to the right. Tails: to the left. Whoever receives it takes its cards and sparks and retells it as their own.')}</p>
+ <div class="coin" id="coin">${G.coin?esc(G.coin==='cara'?T('Cara','Heads'):T('Sello','Tails')):'?'}</div>
+ <div class="row" style="justify-content:center">${G.coin?`<button id="toRetell">${T('A recontar','Retell')}</button>`:`<button id="flip">${T('Lanzar la moneda','Flip the coin')}</button>`}</div>
+ ${G.coin?`<p class="note" style="text-align:center">${T('Los cuentos pasan a la','Stories pass to the')} ${G.coin==='cara'?T('derecha','right'):T('izquierda','left')}.</p>`:''}`;
+}
+function flip(){
+ G.coin=Math.random()<.5?'cara':'sello';const d=G.coin==='cara'?1:-1;
+ G.players.forEach((p,i)=>{p.retellOf=((i-d)%N()+N())%N()});
+ save();render();const c=$('coin');c.classList.add('spin');
+}
+function startRetell(){G.phase='retell';G.rturn=0;save();render();retellStep()}
+function retellOrder(){return G.order}
+function renderRetell(a){
+ const i=retellOrder()[G.rturn],p=G.players[i],src=G.players[p.retellOf];
+ const full=src.parts.map(x=>x.text).join('\n\n');
+ if(p.human){
+  a.innerHTML=`<h2>${T('Recuenta el cuento de','Retell the story of')} ${esc(src.name)}</h2><p class="note">${T('Ahora es tuyo. Mismas cartas en su orden, mismas chispas. Puedes cambiar el final, el color, lo que quieras.','Now it is yours. Same cards in order, same sparks. Change the ending, the colour, anything you like.')}</p>
+  <div class="cards">${src.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`)})).join('')}</div>
+  <p>${T('Chispas','Sparks')}: ${src.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
+  <details><summary class="note">${T('Releer el cuento original','Reread the original story')}</summary><div class="story" style="margin-top:6px"><p style="white-space:pre-wrap">${esc(full)}</p></div></details>
+  <label for="rtxt">${T('Tu versión','Your version')}</label><textarea id="rtxt" style="min-height:200px" placeholder="${T('Había una vez…','Once upon a time…')}"></textarea>
+  <div class="row"><button id="sendRetell">${T('Listo','Done')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div>`;
+ }else{
+  a.innerHTML=`<h2>${esc(p.name)} ${T('recuenta el cuento de','retells the story of')} ${esc(src.name)}</h2><p class="think" id="thinkMsg">${T('Está recontando…','Retelling…')}</p><div id="manual"></div>`;
+ }
+}
+async function retellStep(){
+ if(G.phase!=='retell'||busy)return;
+ const i=retellOrder()[G.rturn],p=G.players[i];if(p.human)return;
+ const src=G.players[p.retellOf];busy=true;
+ const prompt=`Juegas "Creando Cuentos Maravillosos". Eres ${p.name}. Escuchaste este cuento de ${src.name}, construido con las funciones ${src.cards.map(cardName).join(', ')} y las chispas ${src.chispas.join(' y ')}:
+
+${src.parts.map(x=>x.text).join('\n\n')}
+
+Ahora recuéntalo como tuyo: mismas funciones en el mismo orden y mismas chispas, pero con tu voz. Puedes cambiar el final, el color, los detalles, lo que quieras. Que se reconozca el cuento pero que sea otro. ${styleTxt()} Entre 8 y 14 frases, de corrido, sin sinopsis. Responde solo con JSON: {"text":"..."}`;
+ try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};busy=false;commitRetell(t)}
+ catch(e){busy=false;manual(T(`Escribe tú la versión de ${p.name}`,`Write ${p.name}'s version yourself`),commitRetell,e)}
+}
+function commitRetell(t){
+ const i=retellOrder()[G.rturn];G.players[i].retell=t;G.rturn++;
+ if(G.rturn>=N()){G.phase='vote'}
+ save();render();if(G.phase==='retell')retellStep();else if(G.phase==='vote')claudeVotes();
+}
+function stories(){
+ const out=[];
+ G.players.forEach((p,i)=>{
+  out.push({id:'o'+i,author:i,title:T(`El cuento de ${p.name}`,`${p.name}'s story`),text:p.parts.map(x=>x.text).join('\n\n')});
+  out.push({id:'r'+i,author:i,title:T(`${p.name} recuenta el cuento de ${G.players[p.retellOf].name}`,`${p.name} retells ${G.players[p.retellOf].name}'s story`),text:p.retell});
+ });
+ return out;
+}
+async function claudeVotes(){
+ const S=stories();
+ for(const [i,p] of G.players.entries()){if(p.human||G.votes[i])continue;
+  const opts=S.filter(s=>s.author!==i);
+  let v=null;
+  try{const r=await ask(`Juego de cuentos. Eres ${p.name}. Vota por el mejor cuento de la mesa (no puedes votar por los tuyos). Valora la sorpresa, las imágenes y cómo se cumplen las funciones.\n\n${opts.map(s=>`[${s.id}] ${s.title}:\n${s.text}`).join('\n\n')}\n\n${T('','Write "why" in English. ')}Responde solo con JSON: {"vote":"id","why":"una frase"}`,'quick');
+   if(opts.some(s=>s.id===r.vote))v={id:r.vote,why:String(r.why||'').slice(0,240)}}catch(e){}
+  if(!v)v={id:shuffle(opts)[0].id,why:T('(voto al azar: Claude no estaba disponible)','(random vote: Claude was not available)')};
+  G.votes[i]=v;if(G.players.every((q,k)=>G.votes[k]))G.phase='end';save();render();
+ }
+}
+function renderVote(a){
+ const S=stories(),me=human();
+ const cv=G.players.map((p,i)=>G.votes[i]&&!p.human?`<li>${esc(p.name)} ${T('vota por','votes for')} <b>${esc(S.find(s=>s.id===G.votes[i].id).title)}</b>. ${esc(G.votes[i].why)}</li>`:'').join('');
+ a.innerHTML=`<h2>${T('¿Cuál es el mejor cuento?','Which is the best story?')}</h2><p class="note">${T(`De esta mesa salieron ${S.length} cuentos. Escoge el que va a la plenaria (no los tuyos).`,`This table produced ${S.length} stories. Choose the one that goes to the plenary (not your own).`)}</p>
+ <div class="vote">${S.filter(s=>s.author!==me).map(s=>`<label><input type="radio" name="v" value="${s.id}"><span><span class="t">${esc(s.title)}</span><span class="s">${esc(s.text)}</span></span></label>`).join('')}</div>
+ <div class="row">${G.votes[me]?`<span class="note">${T('Tu voto está listo. Esperando a las voces de Claude…','Your vote is in. Waiting for the Claude voices…')}</span>`:`<button id="castVote">${T('Votar','Vote')}</button>`}</div><ul class="note">${cv}</ul>`;
+}
+function renderEnd(a){
+ const S=stories(),t={};Object.values(G.votes).forEach(v=>t[v.id]=(t[v.id]||0)+1);
+ const max=Math.max(...Object.values(t));const win=S.filter(s=>t[s.id]===max);
+ a.innerHTML=`<h2>${T('A la plenaria','To the plenary')}</h2>${win.map(w=>`<div class="winner"><b>${esc(w.title)}</b> · ${max} ${T('voto','vote')}${max>1?'s':''}</div><div class="story" style="max-height:none"><p style="white-space:pre-wrap">${esc(w.text)}</p></div>`).join('')}
+ <h3 style="margin-top:14px">${T('Votos','Votes')}</h3><ul class="note">${G.players.map((p,i)=>G.votes[i]?`<li>${esc(p.name)}: ${esc(S.find(s=>s.id===G.votes[i].id).title)}${G.votes[i].why?' · '+esc(G.votes[i].why):''}</li>`:'').join('')}</ul>
+ <div class="row"><button id="copyAll">${T('Copiar todos los cuentos','Copy all the stories')}</button><button class="ghost" id="again">${T('Otra partida','Another game')}</button></div>`;
+}
+
+function renderGallery(){
+ const n=DECK.filter(d=>artOf(d[0])).length;
+ $('galView').innerHTML=`<h2>${T('Taller de cartas','Card workshop')}</h2><p class="note">${T(`Como en el taller: ¿cómo luce para ti <b>Engaño</b>? ¿Y <b>Locura de amor</b>? Toca una carta para dibujarla con colores, o sube la foto de un diseño de talleres pasados. Las cartas naranjas (Taller) y algunas otras ya traen dibujos de talleres reales. Tus dibujos aparecen en el juego. ${n} de ${DECK.length} cartas tienen dibujo.`,`As in the workshop: what does <b>Deceit</b> look like to you? And <b>Madness of love</b>? Tap a card to draw it in colour, or upload a photo of a design from past workshops. The orange (Workshop) cards and some others already carry drawings from real workshops. Your drawings appear in the game. ${n} of ${DECK.length} cards have a drawing.`)}</p>
+ <div class="gallery">${DECK.map((d,i)=>[d,i]).sort((x,y)=>(!!artOf(y[0][0]))-(!!artOf(x[0][0]))).map(([d,i])=>`<div class="card" data-draw="${i}" tabindex="0" role="button" style="--c:${SRC[d[1]][1]}">${artOf(d[0])?`<img src="${esc(artOf(d[0]))}" alt="">`:`<span class="blank">${T('¿Cómo luce para ti?','What does it look like to you?')}</span>`}<small>${T(SRC[d[1]][0],SRC[d[1]][2])}</small>${esc(cn(d[0]))}</div>`).join('')}</div>
+ <p class="note">${T('Los dibujos se guardan en este navegador. En la versión online se compartirán con la mesa.','Drawings are saved in this browser. In the online version they will be shared with the table.')}</p>`;
+}
+/* ---------- drawing ---------- */
+const COLORS=['#1b1b1b','#ffffff','#e53935','#ff8f00','#fdd835','#43a047','#1e88e5','#5e35b1','#d81b60','#6d4c41','#90a4ae','#00acc1'];
+let ED=null;
+function openEditor(i){
+ const name=DECK[i][0];
+ const ov=document.createElement('div');ov.className='ov';
+ ov.innerHTML=`<div class="ed" role="dialog" aria-label="Dibujar carta"><h2 style="text-align:center">${esc(cn(name))}</h2><p class="note" style="text-align:center;margin:0">${T('¿Cómo luce para ti?','What does it look like to you?')}</p>
+ <canvas id="cv" width="500" height="700"></canvas>
+ <div class="pal">${COLORS.map((c,k)=>`<button data-col="${c}" class="${k===0?'on':''}" style="background:${c}" aria-label="color ${c}"></button>`).join('')}</div>
+ <div class="tools"><button class="ghost" data-sz="4">${T('Fino','Thin')}</button><button class="ghost on" data-sz="12">${T('Medio','Medium')}</button><button class="ghost" data-sz="30">${T('Grueso','Thick')}</button><button class="ghost" data-tool="fill">${T('Llenar fondo','Fill background')}</button><button class="ghost" data-tool="undo">${T('Deshacer','Undo')}</button><button class="ghost" data-tool="clear">${T('Borrar todo','Clear all')}</button></div>
+ <div class="tools"><label class="ghost" style="margin:0;display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:2px solid var(--muted);border-radius:999px;font-size:14px;cursor:pointer">${T('Subir foto de un diseño','Upload a photo of a design')}<input type="file" accept="image/*" id="upl" style="display:none"></label></div>
+ <div class="row" style="justify-content:center"><button id="edSave">${T('Guardar carta','Save card')}</button><button class="ghost" id="edCancel">${T('Cancelar','Cancel')}</button>${ART[name]?`<button class="ghost" id="edDel">${T('Quitar dibujo','Remove drawing')}</button>`:''}</div><p class="note" id="edMsg" style="text-align:center"></p></div>`;
+ document.body.appendChild(ov);
+ const cv=ov.querySelector('#cv'),ctx=cv.getContext('2d');
+ ED={ov,cv,ctx,name,color:COLORS[0],size:12,hist:[],down:false,last:null};
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,500,700);
+ if(artOf(name)){const im=new Image();im.onload=()=>ctx.drawImage(im,0,0,500,700);im.src=artOf(name)}
+ const pos=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*500/r.width,(e.clientY-r.top)*700/r.height]};
+ const snap=()=>{ED.hist.push(ctx.getImageData(0,0,500,700));if(ED.hist.length>25)ED.hist.shift()};
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);snap();ED.down=true;ED.last=pos(e);dot(ED.last)});
+ cv.addEventListener('pointermove',e=>{if(!ED.down)return;const p=pos(e);ctx.strokeStyle=ED.color;ctx.lineWidth=ED.size;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(...ED.last);ctx.lineTo(...p);ctx.stroke();ED.last=p});
+ const up=()=>{ED&&(ED.down=false)};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+ function dot(p){ctx.fillStyle=ED.color;ctx.beginPath();ctx.arc(p[0],p[1],ED.size/2,0,7);ctx.fill()}
+ ov.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.col){ED.color=b.dataset.col;ov.querySelectorAll('.pal button').forEach(x=>x.classList.toggle('on',x===b))}
+  else if(b.dataset.sz){ED.size=+b.dataset.sz;ov.querySelectorAll('[data-sz]').forEach(x=>x.classList.toggle('on',x===b))}
+  else if(b.dataset.tool==='fill'){snap();ctx.fillStyle=ED.color;ctx.fillRect(0,0,500,700)}
+  else if(b.dataset.tool==='undo'){const h=ED.hist.pop();if(h)ctx.putImageData(h,0,0)}
+  else if(b.dataset.tool==='clear'){snap();ctx.fillStyle='#fff';ctx.fillRect(0,0,500,700)}
+  else if(b.id==='edCancel')closeEditor();
+  else if(b.id==='edDel'){delete ART[ED.name];saveArt();closeEditor();render()}
+  else if(b.id==='edSave'){const prev=ART[ED.name];ART[ED.name]=cv.toDataURL('image/jpeg',.82);if(!saveArt()){if(prev)ART[ED.name]=prev;else delete ART[ED.name];$('edMsg').textContent=T('No hay espacio para guardar más dibujos en este navegador.','No room to save more drawings in this browser.');return}closeEditor();render()}
+ });
+ ov.querySelector('#upl').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);const im=new Image();
+  im.onload=()=>{snap();const s=Math.max(500/im.width,700/im.height),w=im.width*s,h=im.height*s;ctx.fillStyle='#fff';ctx.fillRect(0,0,500,700);ctx.drawImage(im,(500-w)/2,(700-h)/2,w,h);URL.revokeObjectURL(url)};
+  im.onerror=()=>{$('edMsg').textContent=T('No pude abrir esa imagen.','Could not open that image.')};im.src=url});
+ ov.addEventListener('keydown',e=>{if(e.key==='Escape')closeEditor()});
+ ov.querySelector('#edSave').focus();
+}
+function closeEditor(){if(ED){ED.ov.remove();ED=null}}
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ if(ED)return;
+ const dr=e.target.closest('[data-draw]');if(dr){openEditor(+dr.dataset.draw);return}
+ const t=e.target.closest('button,[data-k]');if(!t)return;
+ const id=t.id;
+ if(id==='galBtn'){showGal=!showGal;render();return}
+ if(id==='langBtn'){LANG=LANG==='en'?'es':'en';try{localStorage.setItem('ccm-lang',LANG)}catch(_){}render();return}
+ if(t.dataset.seat!=null){const el=$('tale'+t.dataset.seat);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(id==='go')startGame();
+ else if(id==='newBtn'||id==='again'){G=null;pick={l:null,n:null};busy=false;try{localStorage.removeItem(KEY)}catch(_){}render()}
+ else if(t.classList.contains('slot')&&!t.disabled){const col=t.dataset.col,x=+t.dataset.x;pick[col==='L'?'l':'n']=x;render()}
+ else if(id==='takeCh')takeChispas();
+ else if(id==='toCards')dealCards();
+ else if(t.dataset.k!=null&&G&&G.phase==='cards'){const k=+t.dataset.k;marked.has(k)?marked.delete(k):marked.add(k);render()}
+ else if(id==='swapBtn')doSwap();
+ else if(id==='toRound')startRounds();
+ else if(id==='sendTurn'){const txt=$('txt').value.trim();if(!txt)return;stopMic();commit($('syn')?$('syn').value.trim():'',txt)}
+ else if(id==='flip')flip();
+ else if(id==='toRetell')startRetell();
+ else if(id==='sendRetell'){const v=$('rtxt').value.trim();if(!v)return;stopMic();commitRetell(v)}
+ else if(id==='castVote'){const r=document.querySelector('input[name=v]:checked');if(!r)return;G.votes[human()]={id:r.value,why:''};if(G.players.every((p,i)=>G.votes[i])){G.phase='end'}save();render()}
+ else if(id==='copyAll'){const txt=stories().map(s=>s.title+'\n\n'+s.text).join('\n\n———\n\n');navigator.clipboard.writeText(txt).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
+ else if(t.classList.contains('mic'))toggleMic();
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&(e.target.dataset.k!=null||(e.target.dataset.draw!=null&&e.target.tagName!=='BUTTON'))){e.preventDefault();e.target.click()}});
+document.addEventListener('focusin',e=>{if(e.target.tagName==='TEXTAREA')lastTA=e.target});
+
+/* ---------- dictation ---------- */
+let dictOn=false,base='';
+function bindMic(){document.querySelectorAll('.mic').forEach(b=>{b.classList.toggle('hide',!dict);b.textContent=dictOn?T('Detener','Stop'):T('Dictar','Dictate')})}
+function target(){return (lastTA&&document.body.contains(lastTA))?lastTA:document.querySelector('#action textarea:last-of-type')}
+function toggleMic(){if(!dict)return;if(dictOn){dict.stop().catch(()=>{});return}
+ const ta=target();if(ta)base=ta.value;dict.start().catch(e=>{if(e&&e.code==='not_granted'){dict=null;bindMic()}})}
+function stopMic(){if(dictOn&&dict)dict.stop().catch(()=>{})}
+
+/* ---------- boot ---------- */
+loadArt();G=load();
+if(G&&G.phase==='vote'&&G.players.some((p,i)=>!p.human&&!G.votes[i]))setTimeout(claudeVotes,0);
+render();
+(async()=>{
+ try{if(window.claude){sample=await claude.use('sample');
+  if(G&&G.phase==='round')step();if(G&&G.phase==='retell')retellStep();if(G&&G.phase==='cards')claudeSwaps();if(G&&G.phase==='vote')claudeVotes();}}catch(e){}
+ try{if(window.claude){dict=await claude.use('dictation');if(dict){
+  dict.onState(({state})=>{dictOn=state==='listening';bindMic();const ta=target();if(dictOn&&ta)base=ta.value});
+  dict.onPartial(({text})=>{const ta=target();if(ta)ta.value=(base?base+' ':'')+text});
+  dict.onFinal(({text})=>{const ta=target();if(ta){base=(base?base+' ':'')+text;ta.value=base}});
+  bindMic();}}}catch(e){}
+})();
+}
+</script>
+</body>
+</html>
