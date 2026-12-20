@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = 'https://rdcjzwksmoghmmaeftic.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJkY2p6d2tzbW9naG1tYWVmdGljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MTUyOTAsImV4cCI6MjExMzI5MTI5MH0.7Y1sxjmWC0-TwEJY3uA5wPa8vrlI6_K5LBYifCIKbpg';
+  window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creando Cuentos Maravillosos</title>
