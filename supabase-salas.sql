@@ -66,14 +66,22 @@ create policy rooms_create on public.rooms for insert to authenticated
 create policy rooms_play on public.rooms for update to authenticated
   using (public.ccm_is_member(code)) with check (public.ccm_is_member(code));
 
+-- user_id = auth.uid(): quien entra a una sala debe poder ver su propia fila al crearla
+-- (sin esto, unirse falla con "new row violates row-level security policy")
 create policy players_read on public.players for select to authenticated
-  using (public.ccm_is_member(room_code));
+  using (user_id = auth.uid() or public.ccm_is_member(room_code));
 create policy players_join on public.players for insert to authenticated
   with check (user_id = auth.uid());
 create policy players_rename on public.players for update to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy players_leave on public.players for delete to authenticated
   using (user_id = auth.uid());
+
+-- 3b. Permisos de tabla: sin esto Supabase responde "permission denied for table rooms"
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.rooms, public.players to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.ccm_is_member(text) to authenticated;
 
 -- 4. Tiempo real
 do $$ begin alter publication supabase_realtime add table public.rooms;
