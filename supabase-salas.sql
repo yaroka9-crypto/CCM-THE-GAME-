@@ -75,6 +75,12 @@ create policy players_rename on public.players for update to authenticated
 create policy players_leave on public.players for delete to authenticated
   using (user_id = auth.uid());
 
+-- 3b. Permisos de tabla: sin esto Supabase responde "permission denied for table rooms"
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.rooms, public.players to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.ccm_is_member(text) to authenticated;
+
 -- 4. Tiempo real
 do $$ begin alter publication supabase_realtime add table public.rooms;
 exception when duplicate_object then null; end $$;
