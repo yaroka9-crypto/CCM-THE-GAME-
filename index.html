@@ -11,6 +11,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creando Cuentos Maravillosos</title>
 <meta name="claude:search" content="Prototipo de un juego narrativo de mesa para dos o más jugadores, aquí una persona y una o varias voces de Claude. Cada jugador recibe tres cartas de función del cuento y dos chispas (sustantivos sorteados por letra y número), narra su cuento en tres rondas con sinopsis, y al final una moneda decide hacia qué lado se pasan los cuentos para recontarlos. Termina con una votación del mejor cuento. Parecido a juegos de cartas de cuentacuentos.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#c4261d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -41,7 +43,7 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .steps span.on{background:var(--yellow);color:var(--line);border-color:var(--line)}
 .steps span.done{color:var(--ink)}
 .layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}.layout.actFirst #action{order:-1}}
 .panel{background:var(--paper);color:var(--pt);border:3px solid var(--line);border-radius:20px;padding:16px;box-shadow:5px 5px 0 var(--line)}
 .panel .note{color:#5b524a}
 /* the board */
@@ -147,12 +149,28 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .hand .card::before{height:6px;margin-bottom:4px}
 .hand .card.back{min-height:90px}
 .hand .card img{aspect-ratio:1/1;object-position:50% 25%}
+.mv{display:flex;gap:6px;margin-top:8px}
+.mv button{flex:1;min-height:40px;padding:2px;font-size:18px;box-shadow:2px 2px 0 var(--line)}
+.nudge{margin:10px 0 0;font:400 20px/1.2 var(--hand);color:var(--red);text-align:center;animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.35;transform:scale(1.04)}}
+.pauseOv{position:fixed;inset:0;z-index:8;background:rgba(29,26,23,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+.pauseBox{background:var(--paper);color:var(--pt);border:4px solid var(--line);border-radius:22px;box-shadow:6px 6px 0 var(--line);padding:20px;max-width:560px;width:100%;max-height:90vh;overflow:auto;text-align:center}
+.pauseBox h2{font-size:44px;color:var(--red)}
+.pauseBox .recap{text-align:left;background:#fff;border:3px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;font-size:16px}
+@media(prefers-reduced-motion:reduce){.nudge{animation:none}}
+.roomCode{font:400 64px/1 var(--hand);letter-spacing:.18em;text-align:center;background:var(--paper);color:var(--pt);border:4px solid var(--line);border-radius:18px;padding:10px 0 6px;margin:8px 0;box-shadow:4px 4px 0 var(--line)}
+.orLine{text-align:center;margin:18px 0 4px;font:400 22px/1 var(--hand);color:var(--red)}
+.codeIn{text-transform:uppercase;letter-spacing:.3em;font-size:24px;text-align:center}
+.who{list-style:none;padding:0;margin:8px 0}.who li{display:flex;gap:8px;align-items:center;padding:4px 0}
+.dot{width:12px;height:12px;border-radius:50%;background:#9e9e9e;border:2px solid var(--line);flex:none}.dot.on{background:#43a047}
+.seatT.off{opacity:.55}
+.err{color:var(--yellow);font-weight:800}
 </style>
 </head>
 <body>
 <header>
-  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.1 · el tablero</p></div></div>
-  <div class="row" style="margin:0"><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
+  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.3 · salas en línea</p></div></div>
+  <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
 </header>
 <main>
   <section id="galView" class="panel hide"></section>
@@ -190,12 +208,33 @@ let ART={},showGal=false,G=null,sample=null,dict=null,busy=false,lastTA=null,mar
 
 function loadArt(){try{ART=JSON.parse(localStorage.getItem('ccm-art')||'{}')||{}}catch(e){ART={}}}
 function saveArt(){try{localStorage.setItem('ccm-art',JSON.stringify(ART));return true}catch(e){return false}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
+function save(){if(ONLINE)return;try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
 function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}}
-const phaseId=()=>G?(G.phase==='round'?'r'+G.round:G.phase):'setup';
+const phaseId=()=>G?(G.phase==='round'?'r'+G.round:G.phase==='lobby'?'setup':G.phase):'setup';
 const cardName=i=>cn(DECK[i][0]);
 const N=()=>G.players.length;
-const human=()=>G.players.findIndex(p=>p.human);
+const human=()=>ONLINE?G.players.findIndex(p=>p.uid===UID):G.players.findIndex(p=>p.human);
+/* Online state. ONLINE={code} when playing in a room; UID = this phone's anonymous Supabase user. */
+let ONLINE=null,UID=null,VER=0,CHAN=null,HERE=new Set(),menu='home',nClaudeSel=0,netBusy=false;
+const SB=()=>window.supabaseClient;
+const isHost=()=>!!(ONLINE&&G&&G.host===UID);
+const runsClaude=()=>!ONLINE||isHost(); // only one phone speaks for the Claude voices
+/* Every change to the game goes through act(fn). fn changes a copy of the game; return false to cancel.
+   Online, the copy is written to Supabase only if nobody else wrote first (version check); otherwise
+   we reload the latest game and try fn again. */
+async function act(fn){
+ if(!ONLINE){if(fn(G)===false){render();return false}save();render();return true}
+ for(let k=0;k<6;k++){
+  const g=JSON.parse(JSON.stringify(G));
+  if(fn(g)===false){render();return false}
+  const {data,error}=await SB().from('rooms').update({state:g,version:VER+1,updated_at:new Date().toISOString()}).eq('code',ONLINE.code).eq('version',VER).select('version');
+  if(error){netErr(error);return false}
+  if(data&&data.length){G=g;VER=data[0].version;render();return true}
+  await pull();
+ }
+ netErr({message:T('Otro jugador estaba cambiando la mesa al mismo tiempo. Intenta de nuevo.','Another player was changing the table at the same time. Try again.')});return false;
+}
+function netErr(e){console.warn(e);const m=$('msg')||$('netMsg');const t=(e&&e.message)||String(e);if(m){m.textContent=(/anonymous/i.test(t)?T('Falta activar el inicio de sesión anónimo en Supabase. ','Anonymous sign-in is not enabled in Supabase. '):'')+T('Error: ','Error: ')+t;m.classList.add('err')}}
 
 function drawSteps(){
  const cur=PHASES.findIndex(p=>p[0]===phaseId());
@@ -203,7 +242,7 @@ function drawSteps(){
 }
 function cardHTML(i,opts={}){
  const d=DECK[i],art=artOf(d[0]);
- return `<div class="card ${opts.cls||''}" ${opts.idx!=null?`data-k="${opts.idx}" tabindex="0" role="button"`:''} style="--c:${SRC[d[1]][1]}">${art?`<img src="${esc(art)}" alt="">`:''}<small>${opts.label||T(SRC[d[1]][0],SRC[d[1]][2])}</small>${esc(cn(d[0]))}${opts.draw?`<button class="ghost drawBtn" data-draw="${i}">${art?T('Volver a dibujar','Redraw'):T('Dibujar','Draw')}</button>`:''}</div>`;
+ return `<div class="card ${opts.cls||''}" ${opts.idx!=null?`data-k="${opts.idx}" tabindex="0" role="button"`:''} style="--c:${SRC[d[1]][1]}">${art?`<img src="${esc(art)}" alt="">`:''}<small>${opts.label||T(SRC[d[1]][0],SRC[d[1]][2])}</small>${esc(cn(d[0]))}${opts.move!=null?`<div class="mv"><button class="ghost" data-mv="${opts.move}" data-d="-1" aria-label="${T('Mover a la izquierda','Move left')}" ${opts.move===0?'disabled':''}>◀</button><button class="ghost" data-mv="${opts.move}" data-d="1" aria-label="${T('Mover a la derecha','Move right')}" ${opts.move===2?'disabled':''}>▶</button></div>`:''}${opts.draw?`<button class="ghost drawBtn" data-draw="${i}">${art?T('Volver a dibujar','Redraw'):T('Dibujar','Draw')}</button>`:''}</div>`;
 }
 function storyHTML(p){
  if(!p.parts.length)return '';
@@ -218,13 +257,15 @@ function drawBoard(){
  const seats=ps.map((p,i)=>{
   const ang=(90+i*360/n)*Math.PI/180;const x=50+40*Math.cos(ang),y=47+37*Math.sin(ang);
   const act=G&&((G.phase==='round'&&G.order[G.turn]===i)||(G.phase==='retell'&&G.order[G.rturn]===i));
-  const fan=p.cards.length?`<div class="fan">${p.cards.map((c,r)=>{const vis=showCards||p.human||p.swapped,art=vis&&artOf(DECK[c][0]);return `<span class="mc ${vis?'':'back'} ${G.phase==='round'&&r<G.round?'used':''}" title="${vis?esc(cn(DECK[c][0])):''}">${art?`<img src="${esc(art)}" alt="">`:(vis?r+1:'')}</span>`}).join('')}</div>`:'';
+  const fan=p.cards.length?`<div class="fan">${p.cards.map((c,r)=>{const vis=showCards||i===human()||p.swapped,art=vis&&artOf(DECK[c][0]);return `<span class="mc ${vis?'':'back'} ${G.phase==='round'&&r<G.round?'used':''}" title="${vis?esc(cn(DECK[c][0])):''}">${art?`<img src="${esc(art)}" alt="">`:(vis?r+1:'')}</span>`}).join('')}</div>`:'';
   const sp=p.chispas.length?`<div class="sp">${p.chispas.map(c=>`<span>${esc(c)}</span>`).join('')}</div>`:'';
-  return `<button class="seatT ${act?'act':''}" data-seat="${i}" style="left:${x}%;top:${y}%;--c:${SEATC[i%5]}" aria-label="${esc(p.name)}"><span class="tok">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><span class="nm">${esc(p.name)}</span>${fan}${sp}</button>`;
+  const off=ONLINE&&p.human&&p.uid&&!HERE.has(p.uid);
+  return `<button class="seatT ${act?'act':''} ${off?'off':''}" data-seat="${i}" style="left:${x}%;top:${y}%;--c:${SEATC[i%5]}" aria-label="${esc(p.name)}"><span class="tok">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><span class="nm">${esc(p.name)}</span>${fan}${sp}</button>`;
  }).join('');
  let mid='';const ph=G?G.phase:'setup';const left=G&&G.deck?G.deck.length:DECK.length;
  const pile=`<div class="pile"><i></i><i></i><i></i></div>`;
  if(ph==='setup')mid=`<img class="medal" src="logo.jpg" alt=""><div class="sm">${DECK.length} ${T('funciones en el mazo','functions in the deck')}</div>`;
+ else if(ph==='lobby')mid=`<div class="ph">${T('Sala','Room')} ${esc(ONLINE?ONLINE.code:'')}</div><div class="sm">${ps.length} ${T('en la mesa','at the table')}</div>`;
  else if(ph==='chispas')mid=`<div class="ph">${T('Las chispas','The sparks')}</div><div class="sm">${T('Pide una letra y un número','Ask for a letter and a number')}</div>`;
  else if(ph==='cards')mid=`${pile}<div class="ph">${T('Tres cartas','Three cards')}</div><div class="sm">${left} ${T('en el mazo · un solo cambio','in the deck · one trade only')}</div>`;
  else if(ph==='round'){const p=G.players[G.order[G.turn]],c=DECK[p.cards[G.round]][0],art=artOf(c);mid=`<div class="ph">${T('Ronda','Round')} ${G.round+1}</div><div class="ccard">${art?`<img src="${esc(art)}" alt="">`:''}${esc(cn(c))}</div><div class="sm">${T('cuenta','telling:')} ${esc(p.name)}</div>`}
@@ -239,13 +280,13 @@ function drawHands(){
  const showCards=['round','coin','retell','vote','end'].includes(G.phase);
  $('hands').innerHTML=G.players.map((p,i)=>{
   const act=(G.phase==='round'&&G.order[G.turn]===i)||(G.phase==='retell'&&G.order[G.rturn]===i);
-  const vis=showCards||p.human||p.swapped;
+  const vis=showCards||i===human()||p.swapped;
   return `<div class="hand ${act?'act':''}"><div class="hh"><span class="tok" style="--c:${SEATC[i%5]}">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><h3>${esc(p.name)}</h3></div>
   <div class="cards">${p.cards.map((c,r)=>vis?cardHTML(c,{cls:G.phase==='round'&&r<G.round?'played':'',label:T(`${r+1}ª carta`,`Card ${r+1}`)}):`<div class="card back"></div>`).join('')}</div></div>`}).join('');
 }
 function drawTable(){
  drawBoard();drawHands();
- if(!G||G.phase==='setup'){$('table').innerHTML=rulesHTML();return}
+ if(!G||G.phase==='setup'||G.phase==='lobby'){$('table').innerHTML=rulesHTML();return}
  $('table').innerHTML=G.players.map((p,i)=>{
   const ret=p.retell?`<p class="note" style="margin:8px 0 4px">${T('Recuenta el cuento de','Retells the story of')} ${esc(G.players[p.retellOf].name)}:</p><div class="story"><p style="white-space:pre-wrap">${esc(p.retell)}</p></div>`:'';
   const body=p.parts.length?`<div class="story">${storyHTML(p)}</div>`:`<p class="note">${T('Su cuento aparecerá aquí.','Their story will appear here.')}</p>`;
@@ -270,6 +311,183 @@ function rulesHTML(){
  <li><b>Votación.</b> De cada mesa salen el doble de cuentos que jugadores. Se escoge el mejor, que va a la plenaria.</li></ol></div>`;
 }
 
+/* ---------- online rooms (Supabase) ---------- */
+const CODE_ABC='ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L, O: easy to read aloud and type
+const genCode=()=>{let c='';const r=new Uint32Array(4);crypto.getRandomValues(r);for(const x of r)c+=CODE_ABC[x%CODE_ABC.length];return c};
+const myName=()=>{try{return localStorage.getItem('ccm-name')||''}catch(e){return ''}};
+const roomLink=c=>location.origin+location.pathname+'?sala='+c;
+const newPlayer=(name,uid)=>({name,uid,human:true,nouns:[],chispas:[],cards:[],parts:[],swapped:false});
+const parseNouns=v=>String(v||'').split(/[,;\n]+/).map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,4);
+async function ensureAuth(){
+ if(!SB())throw {message:T('No cargó Supabase. Revisa tu conexión.','Supabase did not load. Check your connection.')};
+ const {data:{session}}=await SB().auth.getSession();
+ if(session){UID=session.user.id;return}
+ const {data,error}=await SB().auth.signInAnonymously();if(error)throw error;UID=data.user.id;
+}
+async function pull(){
+ const {data,error}=await SB().from('rooms').select('state,version').eq('code',ONLINE.code).maybeSingle();
+ if(error){netErr(error);return false}
+ if(!data)return false;
+ if(data.version>=VER){G=data.state;VER=data.version}
+ return true;
+}
+function refresh(){render();runHooks()}
+function runHooks(){ // the host's phone plays the Claude voices, if there are any
+ if(!G||G.paused||!runsClaude())return;
+ if(G.phase==='round')step();else if(G.phase==='retell')retellStep();else if(G.phase==='cards')claudeSwaps();else if(G.phase==='vote')claudeVotes();
+}
+function subscribe(){
+ if(CHAN)SB().removeChannel(CHAN);
+ const code=ONLINE.code;
+ CHAN=SB().channel('sala-'+code,{config:{presence:{key:UID}}})
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'rooms',filter:'code=eq.'+code},async pl=>{
+   const r=pl.new||{};if(!ONLINE||ONLINE.code!==code)return;
+   if(r.version>VER){if(r.state){G=r.state;VER=r.version}else await pull();refresh()}
+  })
+  .on('presence',{event:'sync'},()=>{HERE=new Set(Object.keys(CHAN.presenceState()));render()})
+  .subscribe(async st=>{
+   if(st==='SUBSCRIBED'){try{await CHAN.track({uid:UID,at:Date.now()})}catch(e){}if(await pull())refresh()}
+  });
+}
+async function enterRoom(code,st,ver){
+ ONLINE={code};G=st;VER=ver;menu='home';lastKey='';
+ try{localStorage.setItem('ccm-room',code)}catch(e){}
+ try{history.replaceState(null,'','?sala='+code)}catch(e){}
+ subscribe();refresh();keepAwake();
+}
+async function createRoom(){
+ const name=($('pname').value.trim()).slice(0,40);
+ if(!name){$('msg').textContent=T('Escribe tu nombre.','Write your name.');return}
+ try{localStorage.setItem('ccm-name',name)}catch(e){}
+ netBusy=true;$('msg').textContent=T('Abriendo la sala…','Opening the room…');
+ try{
+  await ensureAuth();
+  let code=null,state=null;
+  for(let k=0;k<8&&!code;k++){
+   const c=genCode();
+   state={online:true,host:UID,lang:LANG,phase:'lobby',players:[newPlayer(name,UID)],round:0,turn:0,order:[],grid:null,picks:{},coin:null,votes:{}};
+   const {error}=await SB().from('rooms').insert({code:c,host_id:UID,state,version:0});
+   if(!error)code=c;else if(error.code!=='23505')throw error; // 23505 = that code already exists: try another
+  }
+  if(!code)throw {message:T('No encontré un código libre. Intenta otra vez.','Could not find a free code. Try again.')};
+  const {error:e2}=await SB().from('players').insert({room_code:code,user_id:UID,name});if(e2)throw e2;
+  await enterRoom(code,state,0);
+ }catch(e){netErr(e)}
+ netBusy=false;
+}
+async function joinRoom(){
+ const name=($('pname').value.trim()).slice(0,40);
+ const code=($('jcode').value||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+ if(!name){$('msg').textContent=T('Escribe tu nombre.','Write your name.');return}
+ if(code.length!==4){$('msg').textContent=T('El código de la sala tiene 4 letras.','The room code has 4 letters.');return}
+ try{localStorage.setItem('ccm-name',name)}catch(e){}
+ netBusy=true;$('msg').textContent=T('Buscando la sala…','Looking for the room…');
+ try{
+  await ensureAuth();
+  const {error:e1}=await SB().from('players').upsert({room_code:code,user_id:UID,name},{onConflict:'room_code,user_id'});
+  if(e1){if(e1.code==='23503')throw {message:T(`No existe la sala ${code}. Revisa el código.`,`Room ${code} does not exist. Check the code.`)};throw e1}
+  const {data:room,error:e2}=await SB().from('rooms').select('state,version').eq('code',code).maybeSingle();
+  if(e2)throw e2;
+  if(!room)throw {message:T(`No existe la sala ${code}. Revisa el código.`,`Room ${code} does not exist. Check the code.`)};
+  const st=room.state;
+  if(!st.players.some(p=>p.uid===UID)){
+   if(st.phase!=='lobby')throw {message:T('Esa partida ya empezó. Pide que abran otra sala.','That game has already started. Ask for a new room.')};
+   if(st.players.length>=6)throw {message:T('La mesa está llena (6 jugadores).','The table is full (6 players).')};
+  }
+  await enterRoom(code,st,room.version);
+  if(human()<0){
+   const ok=await act(g=>{if(g.phase!=='lobby'||g.players.length>=6||g.players.some(p=>p.uid===UID))return false;g.players.push(newPlayer(name,UID))});
+   if(!ok&&human()<0){leaveRoom();$('msg').textContent=T('No pude sentarte en esa mesa.','Could not seat you at that table.')}
+  }
+ }catch(e){netErr(e)}
+ netBusy=false;
+}
+async function resumeRoom(code){ // reopening the page: go back to your table
+ try{
+  const {data:{session}}=await SB().auth.getSession();if(!session)return false;UID=session.user.id;
+  const {data:room}=await SB().from('rooms').select('state,version').eq('code',code).maybeSingle();
+  if(!room||!room.state.players.some(p=>p.uid===UID))return false;
+  await enterRoom(code,room.state,room.version);return true;
+ }catch(e){return false}
+}
+function leaveRoom(){
+ if(CHAN){try{SB().removeChannel(CHAN)}catch(e){}CHAN=null}
+ ONLINE=null;G=null;VER=0;HERE=new Set();menu='home';
+ try{localStorage.removeItem('ccm-room')}catch(e){}
+ try{history.replaceState(null,'',location.pathname)}catch(e){}
+ render();
+}
+function renderMenu(a){
+ const q=new URLSearchParams(location.search).get('sala')||'';
+ a.innerHTML=`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.')}</figcaption></figure><h2>${T('La mesa','The table')}</h2>
+ <label for="pname">${T('Tu nombre','Your name')}</label><input id="pname" value="${esc(myName())}" maxlength="40" autocomplete="nickname">
+ ${q?'':`<div class="row"><button id="mCreate">${T('Crear sala','Create a room')}</button></div>`}
+ <p class="orLine">${q?T('Te invitaron a la sala','You were invited to room'):T('¿Te invitaron?','Were you invited?')}</p>
+ <label for="jcode">${T('Código de la sala (4 letras)','Room code (4 letters)')}</label><input id="jcode" class="codeIn" maxlength="4" value="${esc(q.toUpperCase())}" autocomplete="off" autocapitalize="characters">
+ <div class="row"><button id="mJoin" class="${q?'':'ghost'}">${T('Unirse a la sala','Join the room')}</button>${q?`<button class="ghost" id="mCreate">${T('Mejor crear otra sala','Create another room instead')}</button>`:''}</div>
+ <p class="note" id="msg" role="status"></p>
+ <div class="row" style="margin-top:18px"><button class="ghost" id="mLocal">${T('Jugar en este teléfono (con voces de Claude)','Play on this phone (with Claude voices)')}</button></div>`;
+}
+function renderLobby(a){
+ const me=human(),mine=G.players[me]||{nouns:[]},host=G.players.find(p=>p.uid===G.host);
+ const humans=G.players.filter(p=>p.human);
+ const ready=humans.every(p=>p.nouns.length>=3)&&humans.length+nClaudeSel>=2;
+ a.innerHTML=`<h2>${T('Sala','Room')}</h2><div class="roomCode" aria-label="${T('Código','Code')}">${esc(ONLINE.code)}</div>
+ <p class="note">${T('Comparte el código o el enlace con quien quieras invitar.','Share the code or the link with whoever you want to invite.')}</p>
+ <div class="row"><button id="waBtn">${T('Enviar por WhatsApp','Send by WhatsApp')}</button><button class="ghost" id="copyLink">${T('Copiar enlace','Copy link')}</button></div>
+ <h3 style="margin-top:14px">${T('En la mesa','At the table')}</h3>
+ <ul class="who">${humans.map(p=>`<li><span class="dot ${HERE.has(p.uid)?'on':''}"></span><b>${esc(p.name)}</b>${p.uid===G.host?` <span class="note">(${T('abrió la sala','opened the room')})</span>`:''} <span class="note">· ${p.nouns.length>=3?T('listo','ready'):T('escribiendo sus sustantivos…','writing their nouns…')}</span></li>`).join('')}</ul>
+ <label for="lnouns">${T('Tus sustantivos (3 o 4, concretos, separados por comas)','Your nouns (3 or 4, concrete, separated by commas)')}</label>
+ <input id="lnouns" value="${esc(mine.nouns.join(', '))}" placeholder="${T('perro, casa, bruja, poeta','dog, house, witch, poet')}" maxlength="200">
+ <div class="row"><button class="${mine.nouns.length>=3?'ghost':''}" id="saveNouns">${mine.nouns.length>=3?T('Cambiar mis sustantivos','Change my nouns'):T('Listo','Ready')}</button></div>
+ ${isHost()?`<label for="lnc">${T('Voces de Claude (opcional)','Claude voices (optional)')}</label><select id="lnc">${[0,1,2,3].map(n=>`<option value="${n}" ${n===nClaudeSel?'selected':''}>${n===0?T('Ninguna','None'):n}</option>`).join('')}</select>
+ ${sample?'':`<p class="note">${T('En esta web Claude no está conectado: si agregas voces de Claude, tú escribirás sus turnos.','Claude is not connected on this website: if you add Claude voices, you will write their turns.')}</p>`}
+ <div class="row"><button id="startOnline" ${ready?'':'disabled'}>${T('Empezar el juego','Start the game')}</button></div>
+ <p class="note">${ready?'':T('Para empezar: al menos dos jugadores, y todos con sus sustantivos.','To start: at least two players, all with their nouns.')}</p>`
+ :`<p class="note">${T(`Esperando a que ${esc(host?host.name:'')} empiece el juego…`,`Waiting for ${esc(host?host.name:'')} to start the game…`)}</p>`}
+ <p class="note" id="msg" role="status"></p>`;
+}
+function shareText(){return T(`Te invito a jugar Creando Cuentos Maravillosos conmigo. Sala ${ONLINE.code}`,`Join me to play Creando Cuentos Maravillosos. Room ${ONLINE.code}`)+`\n\n👉 ${T('Entrar a la mesa','Join the table')}\n${roomLink(ONLINE.code)}`}
+/* Builds the sparks grid from everyone's nouns (same as the single-phone game). */
+function buildGrid(g,got){
+ const used=new Set(g.players.flatMap(p=>p.nouns));
+ g.players.filter(p=>!p.human).forEach((p,i)=>{
+  let l=(got&&Array.isArray(got[i])?got[i]:[]).map(s=>String(s).trim().toLowerCase()).filter(s=>s&&s.length<30&&!used.has(s)).slice(0,4);
+  for(const b of shuffle(LANG==='en'?BANK_EN:BANK)){if(l.length>=4)break;if(!used.has(b)&&!l.includes(b))l.push(b)}
+  l.forEach(s=>used.add(s));p.nouns=l;
+ });
+ let all=shuffle(g.players.flatMap(p=>p.nouns));
+ const BK=LANG==='en'?BANK_EN:BANK;for(const b of shuffle(BK)){if(all.length>=14)break;if(!all.includes(b))all.push(b)}
+ if(all.length%2)all.push(shuffle(BK.filter(b=>!all.includes(b)))[0]);
+ const h=all.length/2;
+ g.grid={L:all.slice(0,h),Nn:all.slice(h)};g.taken={L:[],N:[]};g.picks={};
+ g.players.forEach((p,i)=>{if(!p.human){
+  const l=shuffle([...Array(h).keys()].filter(x=>!g.taken.L.includes(x)))[0];
+  const n=shuffle([...Array(h).keys()].filter(x=>!g.taken.N.includes(x)))[0];
+  g.taken.L.push(l);g.taken.N.push(n);g.picks[i]={l,n};p.chispas=[g.grid.L[l],g.grid.Nn[n]];
+ }});
+}
+async function startOnline(){
+ const nc=nClaudeSel,b=$('startOnline');if(b)b.disabled=true;
+ let got=null;
+ if(nc&&sample){if($('msg'))$('msg').textContent=T('Las voces de Claude están pensando sus sustantivos…','The Claude voices are thinking of their nouns…');
+  try{const r=await ask(`Juego de cuentos. Cada uno de estos ${nc} jugadores debe aportar 4 sustantivos concretos y no abstractos ${T('en español (personas, animales, objetos, lugares; por ejemplo perro, casa, bruja, poeta)','EN INGLÉS / in English (people, animals, objects, places; e.g. dog, house, witch, poet)')}, variados y que no estén en esta lista: ${G.players.flatMap(p=>p.nouns).join(', ')}. Responde solo con JSON: {"players":[["s1","s2","s3","s4"], ...]} con ${nc} listas.`,'quick');got=r.players}catch(e){}}
+ const ok=await act(g=>{
+  if(g.phase!=='lobby')return false;
+  const hs=g.players.filter(p=>p.human);if(!hs.every(p=>p.nouns.length>=3)||hs.length+nc<2)return false;
+  g.players=hs;for(let i=0;i<nc;i++)g.players.push({name:(LANG==='en'?VOICES_EN:VOICES)[i],human:false,nouns:[],chispas:[],cards:[],parts:[],swapped:false});
+  g.lang=LANG;g.phase='chispas';g.round=0;g.turn=0;g.order=[];g.coin=null;g.votes={};g.paused=false;
+  buildGrid(g,got);
+ });
+ if(!ok&&b)b.disabled=false;
+}
+function againOnline(){ // the host opens a new game at the same table
+ return act(g=>{
+  g.players=g.players.filter(p=>p.human).map(p=>({...newPlayer(p.name,p.uid),nouns:p.nouns}));
+  Object.assign(g,{phase:'lobby',round:0,turn:0,rturn:0,order:[],grid:null,taken:null,picks:{},coin:null,votes:{},deck:null,paused:false,recap:''});
+ });
+}
+
 /* ---------- Claude ---------- */
 async function ask(prompt,tier){
  if(!sample)throw {code:'no_sample'};
@@ -278,20 +496,36 @@ async function ask(prompt,tier){
 const styleTxt=()=>LANG==='en'?'Write in English (all output text in English), in the voice of an oral tale told aloud in a workshop: simple, concrete, surprising, with vivid images. No titles or markdown.':'Escribe en español, con voz de cuento oral contado en voz alta en un taller: sencilla, concreta, sorprendente, con imágenes vivas. Sin títulos ni markdown.';
 
 /* ---------- phases ---------- */
+/* Re-drawing the screen must not erase what someone is typing (a friend's move redraws it). */
+let lastKey='';
+const screenKey=()=>[showGal,menu,ONLINE&&ONLINE.code,G&&G.phase,G&&G.round,G&&G.turn,G&&G.rturn,G&&G.paused,G&&G.coin].join('|');
 function render(){
+ const key=screenKey(),keep={},ae=document.activeElement;let foc=null,radio=null;
+ if(key===lastKey){document.querySelectorAll('#action textarea[id],#action input[id]:not([type=radio])').forEach(el=>{keep[el.id]=el.value});
+  const r=document.querySelector('#action input[name=v]:checked');if(r)radio=r.value;
+  if(ae&&ae.id&&$('action').contains(ae)){foc={id:ae.id};try{foc.s=ae.selectionStart;foc.e=ae.selectionEnd}catch(_){}}}
+ renderScreen();lastKey=key;
+ for(const id in keep){const el=$(id);if(el&&el.value!==keep[id])el.value=keep[id]}
+ if(radio){const r=document.querySelector(`#action input[name=v][value="${radio}"]`);if(r)r.checked=true}
+ if(foc){const el=$(foc.id);if(el){el.focus({preventScroll:true});try{if(foc.s!=null)el.setSelectionRange(foc.s,foc.e)}catch(_){}}}
+}
+function renderScreen(){
  $('galView').classList.toggle('hide',!showGal);$('gameView').classList.toggle('hide',showGal);$('table').classList.toggle('hide',showGal);$('steps').classList.toggle('hide',showGal);
- $('galBtn').textContent=showGal?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=T('Nueva partida','New game');$('langBtn').textContent=T('English','Español');$('subT').textContent=T('Prototipo v2.1 · el tablero','Prototype v2.1 · the board');document.documentElement.lang=LANG;
+ $('galBtn').textContent=showGal?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G&&menu==='home');$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||showGal);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.3 · salas en línea','Prototype v2.3 · online rooms');document.documentElement.lang=LANG;
  if(showGal){renderGallery();return}
  drawSteps();drawTable();
+ $('gameView').classList.toggle('actFirst',!!ONLINE&&!!G&&G.phase==='lobby'||(!G&&menu==='home'));
  const a=$('action');
  const ph=G?G.phase:'setup';
- if(ph==='setup')a.innerHTML=`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.')}</figcaption></figure><h2>${T('La mesa','The table')}</h2>
+ if(ph==='setup'&&menu!=='local')renderMenu(a);
+ else if(ph==='lobby')renderLobby(a);
+ else if(ph==='setup')a.innerHTML=`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.')}</figcaption></figure><h2>${T('La mesa','The table')}</h2>
   <label for="pname">${T('Tu nombre','Your name')}</label><input id="pname" value="${T('Yaroka','')}" maxlength="40">
   <label for="nC">${T('¿Cuántas voces de Claude en la mesa?','How many Claude voices at the table?')}</label>
   <select id="nC"><option value="1">1 (${T('dos jugadores','two players')})</option><option value="2" selected>2 (${T('tres jugadores','three players')})</option><option value="3">3 (${T('cuatro jugadores','four players')})</option><option value="4">4 (${T('cinco jugadores','five players')})</option></select>
   <label for="nouns">${T('Tus sustantivos (3 o 4, concretos, separados por comas)','Your nouns (3 or 4, concrete, separated by commas)')}</label>
   <input id="nouns" placeholder="${T('perro, casa, bruja, poeta','dog, house, witch, poet')}" maxlength="200">
-  <div class="row"><button id="go">${T('Sentarse a la mesa','Sit at the table')}</button></div><p class="note" id="msg"></p>`;
+  <div class="row"><button id="go">${T('Sentarse a la mesa','Sit at the table')}</button><button class="ghost" id="toHome">${T('Volver','Back')}</button></div><p class="note ${sample?'hide':''}">${T('Las voces de Claude solo hablan dentro de la app de Claude. En esta web, si Claude no responde, tú escribes sus turnos.','The Claude voices only speak inside the Claude app. On this website, if Claude does not answer, you write their turns.')}</p><p class="note" id="msg"></p>`;
  else if(ph==='chispas')renderChispas(a);
  else if(ph==='cards')renderCards(a);
  else if(ph==='round')renderRound(a);
@@ -299,7 +533,7 @@ function render(){
  else if(ph==='retell')renderRetell(a);
  else if(ph==='vote')renderVote(a);
  else if(ph==='end')renderEnd(a);
- bindMic();
+ bindMic();turnHook();renderPause();
 }
 
 async function startGame(){
@@ -335,7 +569,7 @@ async function startGame(){
 }
 
 function renderChispas(a){
- const h=G.grid.L.length,me=human(),mine=G.picks[me];
+ const h=G.grid.L.length,me=human(),mine=G.picks[me],waitCh=G.players.filter((p,i)=>!G.picks[i]);
  const slot=(col,x)=>{
   const tk=col==='L'?G.taken.L:G.taken.N;const label=col==='L'?LET[x]:String(x+1);
   const owner=Object.entries(G.picks).find(([i,p])=>p[col==='L'?'l':'n']===x);
@@ -344,62 +578,76 @@ function renderChispas(a){
   const isMine=mine&&mine[col==='L'?'l':'n']===x, sel=!mine&&pick[col==='L'?'l':'n']===x;
   return `<button class="slot ${tk.includes(x)&&!isMine?'taken':''} ${isMine||sel?'mine':''} ${open?'open':''}" data-col="${col}" data-x="${x}" ${tk.includes(x)||mine?'disabled':''}>${label}${open?' · '+esc(word):''}</button>`;
  };
- a.innerHTML=`<h2>${T('Las chispas','The sparks')}</h2><p class="note">${T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las voces de Claude ya pidieron los suyos (en gris). Pide una letra y un número.','All the nouns at the table are hidden in two columns. The Claude voices already asked for theirs (in grey). Ask for a letter and a number.')}</p>
+ a.innerHTML=`<h2>${T('Las chispas','The sparks')}</h2><p class="note">${ONLINE?T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las casillas grises ya las pidió alguien. Pide una letra y un número.','All the nouns at the table are hidden in two columns. Grey squares are already taken. Ask for a letter and a number.'):T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las voces de Claude ya pidieron los suyos (en gris). Pide una letra y un número.','All the nouns at the table are hidden in two columns. The Claude voices already asked for theirs (in grey). Ask for a letter and a number.')}</p>
  <div class="grid2"><div class="col"><b>${T('Letras','Letters')}</b><div class="slots">${[...Array(h).keys()].map(x=>slot('L',x)).join('')}</div></div>
  <div class="col"><b>${T('Números','Numbers')}</b><div class="slots">${[...Array(h).keys()].map(x=>slot('N',x)).join('')}</div></div></div>
- ${mine?`<p>${T('Tus chispas','Your sparks')}: <span class="chip">${esc(G.grid.L[mine.l])}</span> <span class="chip">${esc(G.grid.Nn[mine.n])}</span></p><div class="row"><button id="toCards">${T('Recibir las cartas','Get your cards')}</button></div>`:`<div class="row"><button id="takeCh" ${pick.l==null||pick.n==null?'disabled':''}>${T('Pedir','Ask for')} ${pick.l!=null?LET[pick.l]:'?'}${pick.n!=null?pick.n+1:'?'}</button></div>`}`;
+ ${mine?`<p>${T('Tus chispas','Your sparks')}: <span class="chip">${esc(G.grid.L[mine.l])}</span> <span class="chip">${esc(G.grid.Nn[mine.n])}</span></p>${waitCh.length?`<p class="note">${T('Esperando las chispas de','Waiting for the sparks of')} ${waitCh.map(p=>esc(p.name)).join(', ')}…</p>`:''}<div class="row"><button id="toCards" ${waitCh.length?'disabled':''}>${T('Recibir las cartas','Get your cards')}</button></div>`:`<div class="row"><button id="takeCh" ${pick.l==null||pick.n==null?'disabled':''}>${T('Pedir','Ask for')} ${pick.l!=null?LET[pick.l]:'?'}${pick.n!=null?pick.n+1:'?'}</button></div>`}<p class="note" id="msg" role="status"></p>`;
 }
-function takeChispas(){
- const me=human();G.picks[me]={l:pick.l,n:pick.n};G.taken.L.push(pick.l);G.taken.N.push(pick.n);
- G.players.forEach((p,i)=>{const k=G.picks[i];p.chispas=[G.grid.L[k.l],G.grid.Nn[k.n]]});
- save();render();
+async function takeChispas(){
+ const me=human(),l=pick.l,n=pick.n;
+ const ok=await act(g=>{
+  if(g.phase!=='chispas'||g.picks[me]||g.taken.L.includes(l)||g.taken.N.includes(n))return false;
+  g.picks[me]={l,n};g.taken.L.push(l);g.taken.N.push(n);
+  g.players.forEach((p,i)=>{const k=g.picks[i];if(k)p.chispas=[g.grid.L[k.l],g.grid.Nn[k.n]]});
+ });
+ if(!ok&&!G.picks[me]){pick={l:null,n:null};render();if($('msg'))$('msg').textContent=T('Alguien pidió esa casilla primero. Escoge otra.','Someone took that square first. Pick another.')}
 }
-function dealCards(){
- G.deck=shuffle(DECK.map((_,i)=>i));
- G.players.forEach(p=>{p.cards=G.deck.splice(0,3)});
- G.phase='cards';marked=new Set();save();render();claudeSwaps();
+async function dealCards(){
+ await act(g=>{
+  if(g.phase!=='chispas'||!g.players.every((p,i)=>g.picks[i]))return false;
+  g.deck=shuffle(DECK.map((_,i)=>i));
+  g.players.forEach(p=>{p.cards=g.deck.splice(0,3)});
+  g.phase='cards';
+ });
+ marked=new Set();render();if(runsClaude())claudeSwaps();
 }
+let swapBusy=false;
 async function claudeSwaps(){
- for(const p of G.players){if(p.human||p.swapped)continue;
+ if(swapBusy||!runsClaude())return;swapBusy=true;
+ try{for(let pi=0;pi<G.players.length;pi++){const p=G.players[pi];if(G.phase!=='cards'||p.human||p.swapped)continue;
   let idx=[];
   try{const r=await ask(`Juego de cuentos. Tienes estas chispas (imágenes para inspirar tu cuento): ${p.chispas.join(' y ')}. Tus tres cartas de función, que serán los tres momentos de tu cuento en este orden, son: ${p.cards.map((c,i)=>i+': '+cardName(c)).join('; ')}. Puedes cambiar 0, 1, 2 o 3 cartas una sola vez por cartas al azar. ¿Cuáles cambias para poder contar el mejor cuento? Cambia pocas o ninguna si ya funcionan. Responde solo con JSON: {"swap":[índices]}`,'quick');idx=(r.swap||[]).map(Number).filter(x=>x>=0&&x<3)}catch(e){}
-  idx=[...new Set(idx)];idx.forEach(k=>{p.cards[k]=G.deck.shift()});p.swapped=true;p.swapNote=idx.length?T(`cambió ${idx.length}`,`traded ${idx.length}`):T('se quedó con sus cartas','kept their cards');
-  save();if(G.phase==='cards')render();
- }
+  idx=[...new Set(idx)];
+  if(!p.traded&&!await act(g=>{const q=g.players[pi];if(g.phase!=='cards'||q.traded||q.swapped)return false;idx.forEach(k=>{q.cards[k]=g.deck.shift()});q.traded=true;q.swapNote=idx.length?T(`cambió ${idx.length}`,`traded ${idx.length}`):T('se quedó con sus cartas','kept their cards')}))continue;
+  const q0=G.players[pi];let ord=null;
+  try{const r=await ask(`Juego de cuentos. Tus chispas: ${q0.chispas.join(' y ')}. Tus tres cartas de función: ${q0.cards.map((c,i)=>i+': '+cardName(c)).join('; ')}. Ordénalas como quieras para tu cuento: la primera será el comienzo, la segunda el medio, la tercera el final. Responde solo con JSON: {"order":[tres índices]}`,'quick');const o=(r.order||[]).map(Number);if(o.length===3&&[0,1,2].every(k=>o.includes(k)))ord=o}catch(e){}
+  await act(g=>{const q=g.players[pi];if(g.phase!=='cards'||q.swapped)return false;if(ord)q.cards=ord.map(k=>q.cards[k]);q.swapped=true});
+ }}finally{swapBusy=false}
 }
 function renderCards(a){
  const me=G.players[human()];
- const others=G.players.filter(p=>!p.human).map(p=>`${esc(p.name)}: ${p.swapped?esc(p.swapNote):T('pensando…','thinking…')}`).join(' · ');
- a.innerHTML=`<h2>${T('Tus tres cartas','Your three cards')}</h2><p class="note">${me.swapped?T('Estas son tus cartas definitivas. Se juegan en este orden.','These are your final cards. They are played in this order.'):T('Toca las cartas que quieras cambiar (una, dos o tres). Solo se puede cambiar una vez.','Tap the cards you want to trade (one, two or three). You can only trade once.')}</p>
- <div class="cards big" id="myCards">${me.cards.map((c,i)=>cardHTML(c,{idx:me.swapped?null:i,cls:(me.swapped?'':'pick ')+(marked.has(i)?'marked':''),label:T(`${i+1}ª carta`,`Card ${i+1}`),draw:me.swapped})).join('')}</div>
+ const others=G.players.filter((p,i)=>i!==human()).map(p=>`${esc(p.name)}: ${p.swapped?esc(p.swapNote||''):p.human?T('escogiendo…','choosing…'):T('pensando…','thinking…')}`).join(' · ');
+ a.innerHTML=`<h2>${T('Tus tres cartas','Your three cards')}</h2><p class="note">${me.swapped?T('Ya cambiaste. Ahora ordénalas como quieras con las flechas: la 1ª carta es tu ronda 1, la 2ª tu ronda 2 y la 3ª el final.','You have traded. Now arrange them however you like with the arrows: card 1 is your round 1, card 2 your round 2, card 3 the ending.'):T('Toca las cartas que quieras cambiar (una, dos o tres). Solo se puede cambiar una vez.','Tap the cards you want to trade (one, two or three). You can only trade once.')}</p>
+ <div class="cards big" id="myCards">${me.cards.map((c,i)=>cardHTML(c,{idx:me.swapped?null:i,cls:(me.swapped?'':'pick ')+(marked.has(i)?'marked':''),label:T(`${i+1}ª carta`,`Card ${i+1}`),draw:me.swapped,move:me.swapped?i:null})).join('')}</div>
  ${me.swapped?`<p class="note">${T('¿Cómo luce para ti cada función? Dibújala antes de empezar, si quieres.','What does each function look like to you? Draw it before you start, if you like.')}</p>`:''}
  <p>${T('Tus chispas','Your sparks')}: ${me.chispas.map(c=>`<span class="chip">${esc(c)}</span>`).join(' ')}</p>
  <div class="row">${me.swapped?'':`<button id="swapBtn">${marked.size?T(`Cambiar ${marked.size}`,`Trade ${marked.size}`):T('Me quedo con estas','Keep these')}</button>`}
  ${me.swapped?`<button id="toRound" ${G.players.every(p=>p.swapped)?'':'disabled'}>${T('Cartas boca arriba: empezar','Cards face up: start')}</button>`:''}</div>
  <p class="note">${others}</p>`;
 }
-function doSwap(){const me=G.players[human()];[...marked].forEach(k=>{me.cards[k]=G.deck.shift()});me.swapped=true;marked=new Set();save();render()}
-function startRounds(){
- const s=Math.random()*N()|0;G.order=[...Array(N()).keys()].map(k=>(s+k)%N());
- G.phase='round';G.round=0;G.turn=0;save();render();step();
+async function doSwap(){const me=human(),ks=[...marked];marked=new Set();
+ await act(g=>{const q=g.players[me];if(g.phase!=='cards'||q.swapped)return false;ks.forEach(k=>{q.cards[k]=g.deck.shift()});q.swapped=true;q.swapNote=ks.length?T(`cambió ${ks.length}`,`traded ${ks.length}`):T('se quedó con sus cartas','kept their cards')})}
+async function startRounds(){
+ await act(g=>{if(g.phase!=='cards'||!g.players.every(p=>p.swapped))return false;const n=g.players.length,s=Math.random()*n|0;g.order=[...Array(n).keys()].map(k=>(s+k)%n);g.phase='round';g.round=0;g.turn=0});
+ step();
 }
 function cur(){return G.players[G.order[G.turn]]}
 function renderRound(a){
  const p=cur(),r=G.round,c=cardName(p.cards[r]);
  const intro=(LANG==='en'?['Once upon a time… With your sparks in mind, tell until you reach your first function. Don\'t name it: create the situation, and stop.','First a synopsis of your story so far. Then jump to your second card.','A synopsis of what happened, and with your third card bring the story to an end.']:['Había una vez… Con tus chispas en la cabeza, cuenta hasta llegar a tu primera función. No la nombres: crea la situación, y para.','Primero una sinopsis de tu cuento hasta aquí. Luego salta a tu segunda carta.','Sinopsis de lo que va, y con tu tercera carta concluye el cuento.'])[r];
- if(p.human){
+ if(G.order[G.turn]===human()){
   a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${T('tu turno','your turn')}</h2><p class="note">${intro}</p>
   <div class="cards big"><div></div>${cardHTML(p.cards[r],{label:T(`${r+1}ª carta`,`Card ${r+1}`),draw:true})}<div></div></div>
   <p>${T('Chispas','Sparks')}: ${p.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
   ${r>0?`<label for="syn">${T('Sinopsis','Synopsis')}</label><textarea id="syn" style="min-height:80px" placeholder="${T('Hasta ahora…','So far…')}"></textarea>`:''}
   <label for="txt">${r===0?T('Tu cuento','Your story'):T('Y entonces…','And then…')}</label><textarea id="txt" placeholder="${r===0?T('Había una vez…','Once upon a time…'):''}"></textarea>
-  <div class="row"><button id="sendTurn">${T('Paso el turno','Pass the turn')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div>`;
+  <div class="row"><button id="sendTurn">${T('Paso el turno','Pass the turn')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
  }else{
-  a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${esc(p.name)}</h2><p class="note">${T('Su carta','Their card')}: <b>${esc(c)}</b></p><p class="think" id="thinkMsg">${T('Está contando…','Telling…')}</p><div id="manual"></div>`;
+  a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${esc(p.name)}</h2><p class="note">${T('Su carta','Their card')}: <b>${esc(c)}</b></p><p class="think" id="thinkMsg">${T('Está contando…','Telling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está escribiendo en su teléfono. Su cuento aparecerá abajo cuando pase el turno.`,`${esc(p.name)} is writing on their phone. Their story will appear below when they pass the turn.`)}</p>`:''}<div id="manual"></div>`;
  }
 }
 async function step(){
- if(G.phase!=='round'||busy)return;
+ if(!G||G.phase!=='round'||busy||G.paused||!runsClaude())return;
  const p=cur();if(p.human)return;
  busy=true;
  const r=G.round,c=cardName(p.cards[r]);
@@ -412,22 +660,29 @@ async function step(){
 ${sofar?'Tu cuento hasta ahora:\n'+sofar+'\n':''}
 Ronda ${r+1} de 3. ${task}
 Responde solo con JSON: {"synopsis":"...","text":"..."}`;
+ const tn=G.turn;
  try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};
-  busy=false;commit(r===0?'':String(o.synopsis||'').trim(),t);
- }catch(e){busy=false;manual(T(`Escribe tú el turno de ${p.name} (carta: ${c})`,`Write ${p.name}'s turn yourself (card: ${c})`),(txt)=>commit('',txt),e)}
+  busy=false;commit(r===0?'':String(o.synopsis||'').trim(),t,r,tn);
+ }catch(e){busy=false;manual(T(`Escribe tú el turno de ${p.name} (carta: ${c})`,`Write ${p.name}'s turn yourself (card: ${c})`),(txt)=>commit('',txt,r,tn),e)}
 }
+let mDraft={k:'',v:''};
 function manual(label,done,e){
  const m=$('manual');if(!m)return;
  if($('thinkMsg'))$('thinkMsg').textContent=T('Claude no pudo jugar este turno','Claude could not play this turn')+`${e&&e.code?' ('+e.code+')':''}.`;
- m.innerHTML=`<label for="mtxt">${esc(label)}</label><textarea id="mtxt"></textarea><div class="row"><button id="mgo">${T('Listo','Done')}</button><button class="ghost" id="mretry">${T('Reintentar con Claude','Retry with Claude')}</button></div>`;
+ m.innerHTML=`<label for="mtxt">${esc(label)}</label><textarea id="mtxt">${mDraft.k===screenKey()?esc(mDraft.v):''}</textarea><div class="row"><button id="mgo">${T('Listo','Done')}</button><button class="ghost" id="mretry">${T('Reintentar con Claude','Retry with Claude')}</button></div>`;
  $('mgo').onclick=()=>{const t=$('mtxt').value.trim();if(t)done(t)};
  $('mretry').onclick=()=>{m.innerHTML='';if($('thinkMsg'))$('thinkMsg').textContent=T('Está contando…','Telling…');G.phase==='retell'?retellStep():step()};
 }
-function commit(syn,text){
- cur().parts.push({syn,text});
- G.turn++;if(G.turn>=N()){G.turn=0;G.round++}
- if(G.round>=3){G.phase='coin'}
- save();render();if(G.phase==='round')step();
+async function commit(syn,text,r,tn){
+ if(r==null){r=G.round;tn=G.turn}
+ const ok=await act(g=>{
+  if(g.phase!=='round'||g.round!==r||g.turn!==tn)return false; // that turn was already played
+  g.players[g.order[tn]].parts.push({syn,text});
+  g.turn++;if(g.turn>=g.players.length){g.turn=0;g.round++}
+  if(g.round>=3){g.phase='coin'}
+ });
+ if(ok&&G.phase==='round'&&!G.paused)step();
+ return ok;
 }
 function renderCoin(a){
  a.innerHTML=`<h2>${T('Cara o sello','Heads or tails')}</h2><p class="note">${T('Cara: cada cuento pasa a la derecha. Sello: a la izquierda. Quien lo recibe se queda con sus cartas y sus chispas, y lo recuenta como suyo.','Heads: each story passes to the right. Tails: to the left. Whoever receives it takes its cards and sparks and retells it as their own.')}</p>
@@ -435,29 +690,31 @@ function renderCoin(a){
  <div class="row" style="justify-content:center">${G.coin?`<button id="toRetell">${T('A recontar','Retell')}</button>`:`<button id="flip">${T('Lanzar la moneda','Flip the coin')}</button>`}</div>
  ${G.coin?`<p class="note" style="text-align:center">${T('Los cuentos pasan a la','Stories pass to the')} ${G.coin==='cara'?T('derecha','right'):T('izquierda','left')}.</p>`:''}`;
 }
-function flip(){
- G.coin=Math.random()<.5?'cara':'sello';const d=G.coin==='cara'?1:-1;
- G.players.forEach((p,i)=>{p.retellOf=((i-d)%N()+N())%N()});
- save();render();const c=$('coin');c.classList.add('spin');
+async function flip(){
+ const ok=await act(g=>{if(g.phase!=='coin'||g.coin)return false;const n=g.players.length;
+  g.coin=Math.random()<.5?'cara':'sello';const d=g.coin==='cara'?1:-1;
+  g.players.forEach((p,i)=>{p.retellOf=((i-d)%n+n)%n});
+ });
+ const c=$('coin');if(ok&&c)c.classList.add('spin');
 }
-function startRetell(){G.phase='retell';G.rturn=0;save();render();retellStep()}
+async function startRetell(){await act(g=>{if(g.phase!=='coin'||!g.coin)return false;g.phase='retell';g.rturn=0});retellStep()}
 function retellOrder(){return G.order}
 function renderRetell(a){
  const i=retellOrder()[G.rturn],p=G.players[i],src=G.players[p.retellOf];
  const full=src.parts.map(x=>x.text).join('\n\n');
- if(p.human){
+ if(i===human()){
   a.innerHTML=`<h2>${T('Recuenta el cuento de','Retell the story of')} ${esc(src.name)}</h2><p class="note">${T('Ahora es tuyo. Mismas cartas en su orden, mismas chispas. Puedes cambiar el final, el color, lo que quieras.','Now it is yours. Same cards in order, same sparks. Change the ending, the colour, anything you like.')}</p>
   <div class="cards">${src.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`)})).join('')}</div>
   <p>${T('Chispas','Sparks')}: ${src.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
   <details><summary class="note">${T('Releer el cuento original','Reread the original story')}</summary><div class="story" style="margin-top:6px"><p style="white-space:pre-wrap">${esc(full)}</p></div></details>
   <label for="rtxt">${T('Tu versión','Your version')}</label><textarea id="rtxt" style="min-height:200px" placeholder="${T('Había una vez…','Once upon a time…')}"></textarea>
-  <div class="row"><button id="sendRetell">${T('Listo','Done')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div>`;
+  <div class="row"><button id="sendRetell">${T('Listo','Done')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
  }else{
-  a.innerHTML=`<h2>${esc(p.name)} ${T('recuenta el cuento de','retells the story of')} ${esc(src.name)}</h2><p class="think" id="thinkMsg">${T('Está recontando…','Retelling…')}</p><div id="manual"></div>`;
+  a.innerHTML=`<h2>${esc(p.name)} ${T('recuenta el cuento de','retells the story of')} ${esc(src.name)}</h2><p class="think" id="thinkMsg">${T('Está recontando…','Retelling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está escribiendo en su teléfono.`,`${esc(p.name)} is writing on their phone.`)}</p>`:''}<div id="manual"></div>`;
  }
 }
 async function retellStep(){
- if(G.phase!=='retell'||busy)return;
+ if(!G||G.phase!=='retell'||busy||G.paused||!runsClaude())return;
  const i=retellOrder()[G.rturn],p=G.players[i];if(p.human)return;
  const src=G.players[p.retellOf];busy=true;
  const prompt=`Juegas "Creando Cuentos Maravillosos". Eres ${p.name}. Escuchaste este cuento de ${src.name}, construido con las funciones ${src.cards.map(cardName).join(', ')} y las chispas ${src.chispas.join(' y ')}:
@@ -465,13 +722,18 @@ async function retellStep(){
 ${src.parts.map(x=>x.text).join('\n\n')}
 
 Ahora recuéntalo como tuyo: mismas funciones en el mismo orden y mismas chispas, pero con tu voz. Puedes cambiar el final, el color, los detalles, lo que quieras. Que se reconozca el cuento pero que sea otro. ${styleTxt()} Entre 8 y 14 frases, de corrido, sin sinopsis. Responde solo con JSON: {"text":"..."}`;
- try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};busy=false;commitRetell(t)}
- catch(e){busy=false;manual(T(`Escribe tú la versión de ${p.name}`,`Write ${p.name}'s version yourself`),commitRetell,e)}
+ const rt=G.rturn;
+ try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};busy=false;commitRetell(t,rt)}
+ catch(e){busy=false;manual(T(`Escribe tú la versión de ${p.name}`,`Write ${p.name}'s version yourself`),t=>commitRetell(t,rt),e)}
 }
-function commitRetell(t){
- const i=retellOrder()[G.rturn];G.players[i].retell=t;G.rturn++;
- if(G.rturn>=N()){G.phase='vote'}
- save();render();if(G.phase==='retell')retellStep();else if(G.phase==='vote')claudeVotes();
+async function commitRetell(t,rt){
+ if(rt==null)rt=G.rturn;
+ const ok=await act(g=>{
+  if(g.phase!=='retell'||g.rturn!==rt)return false;
+  g.players[g.order[rt]].retell=t;g.rturn++;
+  if(g.rturn>=g.players.length){g.phase='vote'}
+ });
+ if(!ok||G.paused)return;if(G.phase==='retell')retellStep();else if(G.phase==='vote')claudeVotes();
 }
 function stories(){
  const out=[];
@@ -481,30 +743,32 @@ function stories(){
  });
  return out;
 }
+let voteBusy=false;
 async function claudeVotes(){
- const S=stories();
+ if(voteBusy||!runsClaude()||!G||G.phase!=='vote')return;voteBusy=true;
+ try{const S=stories();
  for(const [i,p] of G.players.entries()){if(p.human||G.votes[i])continue;
   const opts=S.filter(s=>s.author!==i);
   let v=null;
   try{const r=await ask(`Juego de cuentos. Eres ${p.name}. Vota por el mejor cuento de la mesa (no puedes votar por los tuyos). Valora la sorpresa, las imágenes y cómo se cumplen las funciones.\n\n${opts.map(s=>`[${s.id}] ${s.title}:\n${s.text}`).join('\n\n')}\n\n${T('','Write "why" in English. ')}Responde solo con JSON: {"vote":"id","why":"una frase"}`,'quick');
    if(opts.some(s=>s.id===r.vote))v={id:r.vote,why:String(r.why||'').slice(0,240)}}catch(e){}
   if(!v)v={id:shuffle(opts)[0].id,why:T('(voto al azar: Claude no estaba disponible)','(random vote: Claude was not available)')};
-  G.votes[i]=v;if(G.players.every((q,k)=>G.votes[k]))G.phase='end';save();render();
- }
+  await act(g=>{if(g.phase!=='vote'||g.votes[i])return false;g.votes[i]=v;if(g.players.every((q,k)=>g.votes[k]))g.phase='end'});
+ }}finally{voteBusy=false}
 }
 function renderVote(a){
  const S=stories(),me=human();
  const cv=G.players.map((p,i)=>G.votes[i]&&!p.human?`<li>${esc(p.name)} ${T('vota por','votes for')} <b>${esc(S.find(s=>s.id===G.votes[i].id).title)}</b>. ${esc(G.votes[i].why)}</li>`:'').join('');
  a.innerHTML=`<h2>${T('¿Cuál es el mejor cuento?','Which is the best story?')}</h2><p class="note">${T(`De esta mesa salieron ${S.length} cuentos. Escoge el que va a la plenaria (no los tuyos).`,`This table produced ${S.length} stories. Choose the one that goes to the plenary (not your own).`)}</p>
  <div class="vote">${S.filter(s=>s.author!==me).map(s=>`<label><input type="radio" name="v" value="${s.id}"><span><span class="t">${esc(s.title)}</span><span class="s">${esc(s.text)}</span></span></label>`).join('')}</div>
- <div class="row">${G.votes[me]?`<span class="note">${T('Tu voto está listo. Esperando a las voces de Claude…','Your vote is in. Waiting for the Claude voices…')}</span>`:`<button id="castVote">${T('Votar','Vote')}</button>`}</div><ul class="note">${cv}</ul>`;
+ <div class="row">${G.votes[me]?`<span class="note">${T('Tu voto está listo. Esperando a','Your vote is in. Waiting for')} ${G.players.filter((p,i)=>!G.votes[i]).map(p=>esc(p.name)).join(', ')}…</span>`:`<button id="castVote">${T('Votar','Vote')}</button>`}</div><ul class="note">${cv}</ul>`;
 }
 function renderEnd(a){
  const S=stories(),t={};Object.values(G.votes).forEach(v=>t[v.id]=(t[v.id]||0)+1);
  const max=Math.max(...Object.values(t));const win=S.filter(s=>t[s.id]===max);
  a.innerHTML=`<h2>${T('A la plenaria','To the plenary')}</h2>${win.map(w=>`<div class="winner"><b>${esc(w.title)}</b> · ${max} ${T('voto','vote')}${max>1?'s':''}</div><div class="story" style="max-height:none"><p style="white-space:pre-wrap">${esc(w.text)}</p></div>`).join('')}
  <h3 style="margin-top:14px">${T('Votos','Votes')}</h3><ul class="note">${G.players.map((p,i)=>G.votes[i]?`<li>${esc(p.name)}: ${esc(S.find(s=>s.id===G.votes[i].id).title)}${G.votes[i].why?' · '+esc(G.votes[i].why):''}</li>`:'').join('')}</ul>
- <div class="row"><button id="copyAll">${T('Copiar todos los cuentos','Copy all the stories')}</button><button class="ghost" id="again">${T('Otra partida','Another game')}</button></div>`;
+ <div class="row"><button id="copyAll">${T('Copiar todos los cuentos','Copy all the stories')}</button>${!ONLINE||isHost()?`<button class="ghost" id="again">${T('Otra partida','Another game')}</button>`:`<span class="note">${T('Quien abrió la sala puede empezar otra partida.','Whoever opened the room can start another game.')}</span>`}</div>`;
 }
 
 function renderGallery(){
@@ -554,6 +818,41 @@ function openEditor(i){
  ov.querySelector('#edSave').focus();
 }
 function closeEditor(){if(ED){ED.ov.remove();ED=null}}
+/* ---------- pacing ---------- */
+let AC=null,lastTurnKey='',idleT=null,wl=null;
+function chime(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;[[660,0],[880,.16]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.12,t+d+.03);g.gain.exponentialRampToValueAtTime(.001,t+d+.9);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+1)})}catch(e){}}
+function myTurn(){if(!G||G.paused)return false;if(G.phase==='round')return G.order[G.turn]===human();if(G.phase==='retell')return G.order[G.rturn]===human();return false}
+function turnHook(){
+ clearTimeout(idleT);
+ if(!myTurn()){lastTurnKey='';return}
+ const k=G.phase+(G.phase==='round'?G.round+'-'+G.turn:G.rturn);
+ if(k!==lastTurnKey){lastTurnKey=k;chime()}
+ armIdle();
+}
+function armIdle(){clearTimeout(idleT);const n=$('nudge');if(n)n.classList.add('hide');idleT=setTimeout(()=>{const n=$('nudge');if(n&&myTurn())n.classList.remove('hide')},60000)}
+// Keep-awake video from NoSleep.js (MIT, (c) Rich Tibbett)
+const NS_WEBM="data:video/webm;base64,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",NS_MP4="data:video/mp4;base64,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";let nsv=null;
+function videoAwake(){try{if(!G||G.phase==='end'||G.paused){if(nsv)nsv.pause();return}if(!nsv){nsv=document.createElement('video');nsv.setAttribute('playsinline','');nsv.setAttribute('muted','');nsv.muted=true;nsv.loop=true;nsv.setAttribute('aria-hidden','true');nsv.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0';const a=document.createElement('source');a.src=NS_WEBM;a.type='video/webm';const b=document.createElement('source');b.src=NS_MP4;b.type='video/mp4';nsv.append(a,b);document.body.appendChild(nsv)}if(nsv.paused){const pr=nsv.play();if(pr&&pr.catch)pr.catch(()=>{})}}catch(e){}}
+async function keepAwake(){const ok=!document.featurePolicy||document.featurePolicy.allowsFeature('screen-wake-lock');try{if(ok&&'wakeLock' in navigator&&!wl&&document.visibilityState==='visible'&&G&&G.phase!=='end'&&!G.paused){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+document.addEventListener('visibilitychange',keepAwake);
+function recapLocal(){return G.players.filter(p=>p.parts.length).map(p=>`${p.name}: ${(p.parts[p.parts.length-1].syn||p.parts.map(x=>x.text).join(' ')).slice(0,220)}…`).join('\n')}
+function renderPause(){
+ let ov=$('pauseOv');
+ if(!G||!G.paused){if(ov)ov.remove();return}
+ if(!ov){ov=document.createElement('div');ov.id='pauseOv';ov.className='pauseOv';document.body.appendChild(ov)}
+ const rc=G.recap;
+ ov.innerHTML=`<div class="pauseBox" role="dialog" aria-label="${T('Pausa','Pause')}"><h2>${T('Pausa','Pause')}</h2><p class="note">${T('La mesa está en pausa. Nadie pierde su turno.','The table is paused. Nobody loses their turn.')}</p>
+ ${rc?`<div class="recap"><b>${T('Recordemos…','Let\'s remember…')}</b><p style="white-space:pre-wrap;margin:6px 0 0">${esc(rc)}</p></div><div class="row" style="justify-content:center"><button id="goOn">${T('Seguir jugando','Keep playing')}</button></div>`:`<div class="row" style="justify-content:center"><button id="resume">${T('Reanudar','Resume')}</button></div>`}</div>`;
+}
+async function doResume(){
+ const b=$('resume');if(b){b.disabled=true;b.textContent=T('Preparando el resumen…','Preparing the recap…')}
+ let rc='';const tales=G.players.filter(p=>p.parts.length);
+ if(tales.length){try{const r=await ask(`Juego de cuentos en pausa. Haz un resumen muy breve para retomar el juego: una o dos frases por cada cuento, con el nombre de quien lo cuenta. ${LANG==='en'?'Write in English.':'Escribe en español.'}\n\n${tales.map(p=>`${p.name}:\n${p.parts.map(x=>x.text).join('\n')}${p.retell?`\n(${p.name} ${T('recontó','retold')}): ${p.retell}`:''}`).join('\n\n')}\n\nResponde solo con JSON: {"recap":"..."}`,'quick');rc=String(r.recap||'').trim()}catch(e){}
+  if(!rc)rc=recapLocal()}
+ if(!rc){finishResume();return}
+ await act(g=>{if(!g.paused)return false;g.recap=rc});
+}
+async function finishResume(){await act(g=>{g.paused=false;g.recap=''});keepAwake();runHooks()}
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
  if(ED)return;
@@ -561,26 +860,49 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('button,[data-k]');if(!t)return;
  const id=t.id;
  if(id==='galBtn'){showGal=!showGal;render();return}
+ if(id==='pauseBtn'&&G){clearTimeout(idleT);act(g=>{g.paused=true;g.recap=''});return}
+ if(id==='resume'){doResume();return}
+ if(id==='goOn'){finishResume();return}
+ if(id==='fsBtn'){const el=document.documentElement;try{const pr=document.fullscreenElement?document.exitFullscreen():(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(pr&&pr.then)pr.then(()=>render(),()=>{t.textContent=T('No disponible aquí','Not available here')})}catch(_){t.textContent=T('No disponible aquí','Not available here')}return}
+ if(t.dataset.mv!=null&&G){const me=human(),k=+t.dataset.mv,j=k+(+t.dataset.d);if(j>=0&&j<3)act(g=>{if(g.phase!=='cards')return false;const c=g.players[me].cards;[c[k],c[j]]=[c[j],c[k]]});return}
  if(id==='langBtn'){LANG=LANG==='en'?'es':'en';try{localStorage.setItem('ccm-lang',LANG)}catch(_){}render();return}
  if(t.dataset.seat!=null){const el=$('tale'+t.dataset.seat);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
- if(id==='go')startGame();
- else if(id==='newBtn'||id==='again'){G=null;pick={l:null,n:null};busy=false;try{localStorage.removeItem(KEY)}catch(_){}render()}
+ if(id==='go'){startGame();keepAwake()}
+ else if(id==='mCreate'){if(!netBusy)createRoom()}
+ else if(id==='mJoin'){if(!netBusy)joinRoom()}
+ else if(id==='mLocal'){menu='local';render()}
+ else if(id==='toHome'){menu='home';render()}
+ else if(id==='waBtn'&&ONLINE){window.open('https://wa.me/?text='+encodeURIComponent(shareText()),'_blank')}
+ else if(id==='copyLink'&&ONLINE){navigator.clipboard.writeText(shareText()).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
+ else if(id==='saveNouns'&&ONLINE){const ns=parseNouns($('lnouns').value);if(ns.length<3){$('msg').textContent=T('Escribe al menos tres sustantivos concretos.','Write at least three concrete nouns.');return}const me=human();act(g=>{if(g.phase!=='lobby'||!g.players[me])return false;g.players[me].nouns=ns})}
+ else if(id==='startOnline'&&isHost())startOnline();
+ else if(id==='again'&&ONLINE){pick={l:null,n:null};busy=false;marked=new Set();if(isHost())againOnline()}
+ else if(id==='newBtn'&&ONLINE){leaveRoom()}
+ else if(id==='newBtn'||id==='again'){G=null;menu='home';pick={l:null,n:null};busy=false;try{localStorage.removeItem(KEY)}catch(_){}render()}
  else if(t.classList.contains('slot')&&!t.disabled){const col=t.dataset.col,x=+t.dataset.x;pick[col==='L'?'l':'n']=x;render()}
  else if(id==='takeCh')takeChispas();
  else if(id==='toCards')dealCards();
  else if(t.dataset.k!=null&&G&&G.phase==='cards'){const k=+t.dataset.k;marked.has(k)?marked.delete(k):marked.add(k);render()}
  else if(id==='swapBtn')doSwap();
  else if(id==='toRound')startRounds();
- else if(id==='sendTurn'){const txt=$('txt').value.trim();if(!txt)return;stopMic();commit($('syn')?$('syn').value.trim():'',txt)}
+ else if(id==='sendTurn'){const txt=$('txt').value.trim();if(!txt)return;stopMic();t.disabled=true;commit($('syn')?$('syn').value.trim():'',txt).then(ok=>{if(!ok)t.disabled=false})}
  else if(id==='flip')flip();
  else if(id==='toRetell')startRetell();
- else if(id==='sendRetell'){const v=$('rtxt').value.trim();if(!v)return;stopMic();commitRetell(v)}
- else if(id==='castVote'){const r=document.querySelector('input[name=v]:checked');if(!r)return;G.votes[human()]={id:r.value,why:''};if(G.players.every((p,i)=>G.votes[i])){G.phase='end'}save();render()}
+ else if(id==='sendRetell'){const v=$('rtxt').value.trim();if(!v)return;stopMic();t.disabled=true;commitRetell(v)}
+ else if(id==='castVote'){const r=document.querySelector('input[name=v]:checked');if(!r)return;const me=human(),vid=r.value;act(g=>{if(g.phase!=='vote'||g.votes[me])return false;g.votes[me]={id:vid,why:''};if(g.players.every((p,i)=>g.votes[i]))g.phase='end'})}
  else if(id==='copyAll'){const txt=stories().map(s=>s.title+'\n\n'+s.text).join('\n\n———\n\n');navigator.clipboard.writeText(txt).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
  else if(t.classList.contains('mic'))toggleMic();
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&(e.target.dataset.k!=null||(e.target.dataset.draw!=null&&e.target.tagName!=='BUTTON'))){e.preventDefault();e.target.click()}});
 document.addEventListener('focusin',e=>{if(e.target.tagName==='TEXTAREA')lastTA=e.target});
+document.addEventListener('input',e=>{if(e.target.id==='mtxt')mDraft={k:screenKey(),v:e.target.value};if(e.target.tagName==='TEXTAREA'&&myTurn())armIdle()});
+document.addEventListener('fullscreenchange',()=>render());
+document.addEventListener('change',e=>{if(e.target.id==='lnc'){nClaudeSel=+e.target.value;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='jcode'){e.preventDefault();if(!netBusy)joinRoom()}});
+// Phones drop the connection when the screen sleeps: when you come back, reload the table.
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&ONLINE){if(await pull())refresh();if(CHAN&&CHAN.state!=='joined')subscribe()}});
+window.addEventListener('online',async()=>{if(ONLINE){subscribe()}});
+document.addEventListener('pointerdown',()=>{if(G){videoAwake();if(!wl)keepAwake()}},{passive:true});
 
 /* ---------- dictation ---------- */
 let dictOn=false,base='';
@@ -591,9 +913,16 @@ function toggleMic(){if(!dict)return;if(dictOn){dict.stop().catch(()=>{});return
 function stopMic(){if(dictOn&&dict)dict.stop().catch(()=>{})}
 
 /* ---------- boot ---------- */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{}); // lets the phone "add to home screen" 
 loadArt();G=load();
 if(G&&G.phase==='vote'&&G.players.some((p,i)=>!p.human&&!G.votes[i]))setTimeout(claudeVotes,0);
+if(new URLSearchParams(location.search).get('sala'))G=null;
 render();
+(async()=>{ // back to your online table (from the WhatsApp link or after closing the page)
+ const urlSala=new URLSearchParams(location.search).get('sala');let want=urlSala;let stored=null;try{stored=localStorage.getItem('ccm-room')}catch(e){}
+ want=(want||stored||'').toUpperCase();
+ if(want&&SB()){const ok=await resumeRoom(want);if(!ok&&stored===want){try{localStorage.removeItem('ccm-room')}catch(e){}}if(!ok){G=urlSala?null:load();render()}}
+})();
 (async()=>{
  try{if(window.claude){sample=await claude.use('sample');
   if(G&&G.phase==='round')step();if(G&&G.phase==='retell')retellStep();if(G&&G.phase==='cards')claudeSwaps();if(G&&G.phase==='vote')claudeVotes();}}catch(e){}
