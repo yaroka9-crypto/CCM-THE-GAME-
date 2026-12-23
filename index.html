@@ -8,7 +8,7 @@
   // A request with no answer in 15 seconds is cancelled, so the player sees a message instead of waiting forever.
   const fetchWithLimit = (url, opts = {}) => {
     if (opts.signal) return fetch(url, opts);
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+    const c = new AbortController(), t = setTimeout(() => c.abort(), String(url && url.url || url).includes('/storage/v1/object/voces') ? 120000 : 15000);
     return fetch(url, { ...opts, signal: c.signal }).finally(() => clearTimeout(t));
   };
   if (window.supabase) window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: fetchWithLimit } });
@@ -182,16 +182,38 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .dot{width:12px;height:12px;border-radius:50%;background:#9e9e9e;border:2px solid var(--line);flex:none}.dot.on{background:#43a047}
 .seatT.off{opacity:.55}
 .err{color:var(--yellow);font-weight:800}
+.sign{position:sticky;top:0;z-index:5;display:block;width:100%;margin:0 0 12px;padding:12px 14px;text-align:center;font:400 clamp(22px,6.4vw,34px)/1.1 var(--hand);border-radius:16px;border:4px solid var(--line);box-shadow:4px 4px 0 var(--line);background:var(--paper);color:var(--pt)}
+.sign.mine{background:var(--yellow);color:var(--line);cursor:pointer}
+.cards.turn{align-items:center;margin:14px 0 18px}
+.card{overflow-wrap:anywhere;hyphens:auto}
+#action,#msg,.tale{scroll-margin-top:84px}
+.cards.turn .card{font-size:14px;min-height:84px;padding:8px}
+.cards.turn .card.now{font-size:21px;min-height:150px;padding:10px;transform:rotate(0) translateY(-4px);z-index:1;border-color:var(--line);outline:4px solid var(--yellow);box-shadow:6px 8px 0 var(--line)}
+.stopHere{display:block;margin-top:8px;padding:5px 6px;border-radius:8px;background:var(--red);color:#fff;font:400 17px/1.05 var(--hand);text-align:center}
+.hand .card.now{transform:scale(1.07)!important;outline:3px solid var(--yellow);z-index:1}
+.recBox{margin:12px 0;padding:12px;border:3px solid var(--line);border-radius:16px;background:#fff;text-align:center}
+.recBox button{font-size:20px;min-height:60px;width:100%}
+.recBox .live{font:400 26px/1.1 var(--hand);color:var(--red);margin:0 0 10px}
+.vopt{background:#fff;border:3px solid var(--line);border-radius:14px;overflow:hidden}
+.vopt>button{display:block;width:100%;text-align:left;border:0;border-radius:0;box-shadow:none;background:none;color:var(--pt);font:400 23px/1.15 var(--hand);min-height:56px;padding:12px 14px}
+.vopt>button:active{transform:none}
+.vopt.sel{background:var(--yellow);box-shadow:4px 4px 0 var(--line)}
+.vopt.sel>button{color:var(--line)}
+.vopt .full{margin:0 10px 10px;padding:10px 12px;background:#fff;color:var(--pt);border:2px solid var(--line);border-radius:10px;font-size:15px;max-height:45vh;overflow:auto}
+.vopt .full p{white-space:pre-wrap;margin:0 0 8px}
+.play{min-height:40px;padding:5px 14px;font-size:14px;margin:4px 6px 4px 0}
+.by{font:600 14px/1.3 Nunito,sans-serif;color:#5b524a;display:block;margin:0 0 6px}
 </style>
 </head>
 <body>
 <header>
-  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.4 · elige cómo jugar</p></div></div>
+  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.5 · elige cómo jugar</p></div></div>
   <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
 </header>
 <main>
   <section id="galView" class="panel hide"></section>
   <div class="steps" id="steps"></div>
+  <button class="sign hide" id="sign"></button>
   <div class="layout" id="gameView">
     <div><div class="board" id="board"></div><div class="hands" id="hands"></div></div>
     <section class="panel" id="action"></section>
@@ -261,11 +283,11 @@ function drawSteps(){
 }
 function cardHTML(i,opts={}){
  const d=DECK[i],art=artOf(d[0]);
- return `<div class="card ${opts.cls||''}" ${opts.idx!=null?`data-k="${opts.idx}" tabindex="0" role="button"`:''} style="--c:${SRC[d[1]][1]}">${art?`<img src="${esc(art)}" alt="">`:''}<small>${opts.label||T(SRC[d[1]][0],SRC[d[1]][2])}</small>${esc(cn(d[0]))}${opts.move!=null?`<div class="mv"><button class="ghost" data-mv="${opts.move}" data-d="-1" aria-label="${T('Mover a la izquierda','Move left')}" ${opts.move===0?'disabled':''}>◀</button><button class="ghost" data-mv="${opts.move}" data-d="1" aria-label="${T('Mover a la derecha','Move right')}" ${opts.move===2?'disabled':''}>▶</button></div>`:''}${opts.draw?`<button class="ghost drawBtn" data-draw="${i}">${art?T('Volver a dibujar','Redraw'):T('Dibujar','Draw')}</button>`:''}</div>`;
+ return `<div class="card ${opts.cls||''}" ${opts.idx!=null?`data-k="${opts.idx}" tabindex="0" role="button"`:''} style="--c:${SRC[d[1]][1]}">${art?`<img src="${esc(art)}" alt="">`:''}<small>${opts.label||T(SRC[d[1]][0],SRC[d[1]][2])}</small>${esc(cn(d[0]))}${opts.stop?`<span class="stopHere">${esc(opts.stop)}</span>`:''}${opts.move!=null?`<div class="mv"><button class="ghost" data-mv="${opts.move}" data-d="-1" aria-label="${T('Mover a la izquierda','Move left')}" ${opts.move===0?'disabled':''}>◀</button><button class="ghost" data-mv="${opts.move}" data-d="1" aria-label="${T('Mover a la derecha','Move right')}" ${opts.move===2?'disabled':''}>▶</button></div>`:''}${opts.draw?`<button class="ghost drawBtn" data-draw="${i}">${art?T('Volver a dibujar','Redraw'):T('Dibujar','Draw')}</button>`:''}</div>`;
 }
 function storyHTML(p){
  if(!p.parts.length)return '';
- return p.parts.map((x,r)=>`<p><span class="tag">${T('Ronda','Round')} ${r+1} · ${esc(cardName(p.cards[r]))}</span>${x.syn?`<span class="syn">${esc(x.syn)}</span><br>`:''}${esc(x.text)}</p>`).join('');
+ return p.parts.map((x,r)=>`<p><span class="tag">${T('Ronda','Round')} ${r+1} · ${esc(cardName(p.cards[r]))}</span>${x.syn?`<span class="syn">${esc(x.syn)}</span><br>`:''}${esc(x.text)}</p>${auBtn(x.audio)}`).join('');
 }
 const SRC={ccm:['CCM','var(--green)','CCM'],propp:['Propp','var(--purple)','Propp'],taller:['Taller','var(--orange)','Workshop']};
 const SEATC=['var(--red)','var(--blue)','var(--purple)','var(--orange)','var(--green)'];
@@ -301,33 +323,53 @@ function drawHands(){
   const act=(G.phase==='round'&&G.order[G.turn]===i)||(G.phase==='retell'&&G.order[G.rturn]===i);
   const vis=showCards||i===human()||p.swapped;
   return `<div class="hand ${act?'act':''}"><div class="hh"><span class="tok" style="--c:${SEATC[i%5]}">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><h3>${esc(p.name)}</h3></div>
-  <div class="cards">${p.cards.map((c,r)=>vis?cardHTML(c,{cls:G.phase==='round'&&r<G.round?'played':'',label:T(`${r+1}ª carta`,`Card ${r+1}`)}):`<div class="card back"></div>`).join('')}</div></div>`}).join('');
+  <div class="cards">${p.cards.map((c,r)=>vis?cardHTML(c,{cls:G.phase!=='round'?'':r<G.round?'played':act&&r===G.round?'now':'',label:T(`${r+1}ª carta`,`Card ${r+1}`)}):`<div class="card back"></div>`).join('')}</div></div>`}).join('');
 }
 function drawTable(){
  drawBoard();drawHands();
  if(!G||G.phase==='setup'||G.phase==='lobby'){$('table').innerHTML=rulesHTML();return}
+ if(G.phase!=='end'){$('table').innerHTML=freshHTML();return}
  $('table').innerHTML=G.players.map((p,i)=>{
-  const ret=p.retell?`<p class="note" style="margin:8px 0 4px">${T('Recuenta el cuento de','Retells the story of')} ${esc(G.players[p.retellOf].name)}:</p><div class="story"><p style="white-space:pre-wrap">${esc(p.retell)}</p></div>`:'';
-  const body=p.parts.length?`<div class="story">${storyHTML(p)}</div>`:`<p class="note">${T('Su cuento aparecerá aquí.','Their story will appear here.')}</p>`;
-  return `<div class="tale" id="tale${i}"><div class="head"><span class="tok" style="--c:${SEATC[i%5]}">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><h3>${esc(p.name)}</h3></div>${body}${ret}</div>`}).join('');
+  const ret=p.retell||p.raudio?`<p class="note" style="margin:8px 0 4px">${T('Recuenta el cuento de','Retells the story of')} ${esc(G.players[p.retellOf].name)}:</p>${p.rtitle?`<h3>${esc(p.rtitle)}</h3>`:''}<div class="story"><p style="white-space:pre-wrap">${esc(p.retell)}</p>${auBtn(p.raudio)}</div>`:'';
+  return `<div class="tale" id="tale${i}">${headHTML(p,i)}${p.title?`<h3>${esc(p.title)}</h3>`:''}<div class="story">${storyHTML(p)}</div>${ret}</div>`}).join('');
+}
+const headHTML=(p,i)=>`<div class="head"><span class="tok" style="--c:${SEATC[i%5]}">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><h3>${esc(p.name)}</h3></div>`;
+/* While the game is on, the stories already told are out of sight, so every synopsis comes from memory.
+   Each player sees only what the others told since that player's own last turn. All of them return at the end. */
+function freshHTML(){
+ if(!['round','coin','retell'].includes(G.phase))return '';
+ const n=G.players.length,me=human(),re=G.phase==='retell',pos=i=>G.order.indexOf(i);
+ const seq=i=>{const p=G.players[i];if(!p)return -1;if(re)return p.retell||p.raudio?pos(i):-1;return p.parts.length?(p.parts.length-1)*n+pos(i):-1};
+ const mine=seq(me);
+ const list=G.players.map((p,i)=>i).filter(i=>i!==me&&seq(i)>mine).sort((x,y)=>seq(y)-seq(x));
+ const told=G.players.some(p=>p.parts.length);
+ return list.map(i=>{const p=G.players[i],x=re?{text:p.retell,audio:p.raudio}:p.parts[p.parts.length-1];
+  return `<div class="tale" id="tale${i}">${headHTML(p,i)}<span class="by">${T('Acaba de contar','Just told')}</span><div class="story" style="max-height:none"><p style="white-space:pre-wrap">${x.syn?`<span class="syn">${esc(x.syn)}</span>\n`:''}${esc(x.text)}</p>${auBtn(x.audio)}</div></div>`}).join('')
+  +(told?`<p style="grid-column:1/-1;margin:0;text-align:center">${T('Los cuentos ya contados están guardados. Vuelven completos al final.','The stories already told are saved. They come back in full at the end.')}</p>`:'');
+}
+function drawSign(){
+ const el=$('sign'),on=G&&!showGal&&(G.phase==='round'||G.phase==='retell');el.classList.toggle('hide',!on);if(!on)return;
+ const p=G.players[G.order[G.phase==='round'?G.turn:G.rturn]],mine=myTurn()||(G.paused&&p===G.players[human()]);
+ el.classList.toggle('mine',mine);el.disabled=!mine;el.style.opacity=1;
+ el.textContent=mine?T(`¡Te toca a ti, ${p.name}!`,`Your turn, ${p.name}!`):T(`Cuenta ${p.name}. Espera tu turno.`,`${p.name} is telling. Wait for your turn.`);
 }
 function rulesHTML(){
  if(LANG==='en')return `<div class="tale rules" style="grid-column:1/-1"><h2>How to play</h2><ol>
  <li><b>Cards.</b> Each player gets three function cards. You may trade one, two or three, once only. Then they stay face up for everyone to see.</li>
  <li><b>Sparks.</b> Each player offers three or four concrete nouns (dog, house, witch, poet). They are shuffled into two columns, one of letters and one of numbers. Each player asks for a letter and a number: those are their two sparks.</li>
  <li><b>Round 1.</b> "Once upon a time…" With your sparks in mind, tell until you reach your first function. Don't name it: create the situation. Then stop.</li>
- <li><b>Round 2.</b> Give a synopsis of your story and jump to your second card.</li>
- <li><b>Round 3.</b> Synopsis of the first two, and with your third card you conclude.</li>
+ <li><b>Round 2.</b> The stories already told are hidden. From memory, give the synopsis of yours and go straight on to your second card.</li>
+ <li><b>Round 3.</b> Synopsis of the first two, and with your third card you conclude and give your story a name.</li>
  <li><b>Heads or tails.</b> Heads, stories pass to the right; tails, to the left. You receive your neighbour's cards (in order) and sparks and retell their story, which is now yours: change the ending, the colour, anything.</li>
- <li><b>Vote.</b> Each table produces twice as many stories as players. The best one goes to the plenary.</li></ol></div>`;
+ <li><b>Vote.</b> Each table produces twice as many stories as players. You choose by name, without knowing whose they are. The best one goes to the plenary; if there is a tie, all the tied ones go.</li></ol></div>`;
  return `<div class="tale rules" style="grid-column:1/-1"><h2>Cómo se juega</h2><ol>
  <li><b>Cartas.</b> Cada jugador recibe tres cartas de función. Puede cambiar una, dos o tres, una sola vez. Después quedan boca arriba para todos.</li>
  <li><b>Chispas.</b> Cada jugador aporta tres o cuatro sustantivos concretos (perro, casa, bruja, poeta). Se reparten al azar en dos columnas, una de letras y otra de números. Cada jugador pide una letra y un número, y esas son sus dos chispas.</li>
  <li><b>Ronda 1.</b> "Había una vez…" Con tus chispas en la cabeza, cuentas hasta llegar a tu primera función. No la nombras: creas la situación. Y paras.</li>
- <li><b>Ronda 2.</b> Sinopsis de tu cuento y saltas a la segunda carta.</li>
- <li><b>Ronda 3.</b> Sinopsis de las dos primeras y, con la tercera carta, concluyes.</li>
+ <li><b>Ronda 2.</b> Los cuentos ya contados se esconden. De memoria, das la sinopsis del tuyo y sigues de corrido hasta la segunda carta.</li>
+ <li><b>Ronda 3.</b> Sinopsis de las dos primeras y, con la tercera carta, concluyes y le pones nombre a tu cuento.</li>
  <li><b>Cara o sello.</b> Cara, los cuentos pasan a la derecha; sello, a la izquierda. Recibes las cartas (en su orden) y las chispas de tu vecino y recuentas su cuento, que ahora es tuyo: puedes cambiar el final, el color, lo que quieras.</li>
- <li><b>Votación.</b> De cada mesa salen el doble de cuentos que jugadores. Se escoge el mejor, que va a la plenaria.</li></ol></div>`;
+ <li><b>Votación.</b> De cada mesa salen el doble de cuentos que jugadores. Se escogen por su nombre, sin saber de quién son. El mejor va a la plenaria; si hay empate, van todos los empatados.</li></ol></div>`;
 }
 
 /* ---------- online rooms (Supabase) ---------- */
@@ -382,7 +424,7 @@ async function enterRoom(code,st,ver){
  ONLINE={code};G=st;VER=ver;menu='home';lastKey='';
  try{localStorage.setItem('ccm-room',code)}catch(e){}
  try{history.replaceState(null,'','?sala='+code)}catch(e){}
- subscribe();refresh();keepAwake();
+ subscribe();refresh();keepAwake();checkVoice();
 }
 async function createRoom(){
  const name=($('pname').value.trim()).slice(0,40);
@@ -541,18 +583,17 @@ const styleTxt=()=>LANG==='en'?'Write in English (all output text in English), i
 let lastKey='';
 const screenKey=()=>[showGal,menu,ONLINE&&ONLINE.code,G&&G.phase,G&&G.round,G&&G.turn,G&&G.rturn,G&&G.paused,G&&G.coin].join('|');
 function render(){
- const key=screenKey(),keep={},ae=document.activeElement;let foc=null,radio=null;
+ const key=screenKey(),keep={},ae=document.activeElement;let foc=null;
  if(key===lastKey){document.querySelectorAll('#action textarea[id],#action input[id]:not([type=radio])').forEach(el=>{keep[el.id]=el.value});
-  const r=document.querySelector('#action input[name=v]:checked');if(r)radio=r.value;
   if(ae&&ae.id&&$('action').contains(ae)){foc={id:ae.id};try{foc.s=ae.selectionStart;foc.e=ae.selectionEnd}catch(_){}}}
  renderScreen();lastKey=key;
  for(const id in keep){const el=$(id);if(el&&el.value!==keep[id])el.value=keep[id]}
- if(radio){const r=document.querySelector(`#action input[name=v][value="${radio}"]`);if(r)r.checked=true}
  if(foc){const el=$(foc.id);if(el){el.focus({preventScroll:true});try{if(foc.s!=null)el.setSelectionRange(foc.s,foc.e)}catch(_){}}}
 }
 function renderScreen(){
  $('galView').classList.toggle('hide',!showGal);$('gameView').classList.toggle('hide',showGal);$('table').classList.toggle('hide',showGal);$('steps').classList.toggle('hide',showGal);
- $('galBtn').textContent=showGal?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||showGal);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.4 · elige cómo jugar','Prototype v2.4 · choose how to play');document.documentElement.lang=LANG;
+ $('galBtn').textContent=showGal?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||showGal);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.5 · elige cómo jugar','Prototype v2.5 · choose how to play');document.documentElement.lang=LANG;
+ recSync();drawSign();
  if(showGal){renderGallery();return}
  drawSteps();drawTable();
  $('gameView').classList.toggle('actFirst',!!ONLINE&&!!G&&G.phase==='lobby'||!G);
@@ -615,9 +656,9 @@ function renderChispas(a){
  const slot=(col,x)=>{
   const tk=col==='L'?G.taken.L:G.taken.N;const label=col==='L'?LET[x]:String(x+1);
   const owner=Object.entries(G.picks).find(([i,p])=>p[col==='L'?'l':'n']===x);
-  const open=!!mine;
+  const isMine=mine&&mine[col==='L'?'l':'n']===x,open=!!mine&&(!waitCh.length||isMine);
   const word=open?(col==='L'?G.grid.L[x]:G.grid.Nn[x]):'';
-  const isMine=mine&&mine[col==='L'?'l':'n']===x, sel=!mine&&pick[col==='L'?'l':'n']===x;
+  const sel=!mine&&pick[col==='L'?'l':'n']===x;
   return `<button class="slot ${tk.includes(x)&&!isMine?'taken':''} ${isMine||sel?'mine':''} ${open?'open':''}" data-col="${col}" data-x="${x}" ${tk.includes(x)||mine?'disabled':''}>${label}${open?' · '+esc(word):''}</button>`;
  };
  a.innerHTML=`<h2>${T('Las chispas','The sparks')}</h2><p class="note">${ONLINE?T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las casillas grises ya las pidió alguien. Pide una letra y un número.','All the nouns at the table are hidden in two columns. Grey squares are already taken. Ask for a letter and a number.'):T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las voces de Claude ya pidieron los suyos (en gris). Pide una letra y un número.','All the nouns at the table are hidden in two columns. The Claude voices already asked for theirs (in grey). Ask for a letter and a number.')}</p>
@@ -665,7 +706,7 @@ function renderCards(a){
  <p>${T('Tus chispas','Your sparks')}: ${me.chispas.map(c=>`<span class="chip">${esc(c)}</span>`).join(' ')}</p>
  <div class="row">${me.swapped?'':`<button id="swapBtn">${marked.size?T(`Cambiar ${marked.size}`,`Trade ${marked.size}`):T('Me quedo con estas','Keep these')}</button>`}
  ${me.swapped?`<button id="toRound" ${G.players.every(p=>p.swapped)?'':'disabled'}>${T('Cartas boca arriba: empezar','Cards face up: start')}</button>`:''}</div>
- <p class="note">${others}</p>`;
+ <p class="note">${others}</p><p id="msg" role="status"></p>`;
 }
 async function doSwap(){const me=human(),ks=[...marked];marked=new Set();
  await act(g=>{const q=g.players[me];if(g.phase!=='cards'||q.swapped)return false;ks.forEach(k=>{q.cards[k]=g.deck.shift()});q.swapped=true;q.swapNote=ks.length?T(`cambió ${ks.length}`,`traded ${ks.length}`):T('se quedó con sus cartas','kept their cards')})}
@@ -676,16 +717,17 @@ async function startRounds(){
 function cur(){return G.players[G.order[G.turn]]}
 function renderRound(a){
  const p=cur(),r=G.round,c=cardName(p.cards[r]);
- const intro=(LANG==='en'?['Once upon a time… With your sparks in mind, tell until you reach your first function. Don\'t name it: create the situation, and stop.','First a synopsis of your story so far. Then jump to your second card.','A synopsis of what happened, and with your third card bring the story to an end.']:['Había una vez… Con tus chispas en la cabeza, cuenta hasta llegar a tu primera función. No la nombres: crea la situación, y para.','Primero una sinopsis de tu cuento hasta aquí. Luego salta a tu segunda carta.','Sinopsis de lo que va, y con tu tercera carta concluye el cuento.'])[r];
+ const intro=(LANG==='en'?['Once upon a time… With your sparks in mind, tell until you reach your first function. Don\'t name it: create the situation, and stop.','From memory: a synopsis of your story so far, and go straight on to your second card.','A synopsis of what happened, and with your third card bring the story to an end.']:['Había una vez… Con tus chispas en la cabeza, cuenta hasta llegar a tu primera función. No la nombres: crea la situación, y para.','De memoria: una sinopsis de tu cuento hasta aquí, y sigue contando de corrido hasta tu segunda carta.','Sinopsis de lo que va, y con tu tercera carta concluye el cuento.'])[r];
  if(G.order[G.turn]===human()){
   a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${T('tu turno','your turn')}</h2><p class="note">${intro}</p>
-  <div class="cards big"><div></div>${cardHTML(p.cards[r],{label:T(`${r+1}ª carta`,`Card ${r+1}`),draw:true})}<div></div></div>
+  <div class="cards turn" style="grid-template-columns:${[0,1,2].map(k=>k===r?'minmax(0,1.6fr)':'minmax(0,1fr)').join(' ')}">${p.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`),draw:k===r,cls:k===r?'now':k<r?'played':'',stop:k!==r?'':r<2?T('Llega hasta aquí y para','Get this far, then stop'):T('Con esta, termina tu cuento','With this one, end your story')})).join('')}</div>
   <p>${T('Chispas','Sparks')}: ${p.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
-  ${r>0?`<label for="syn">${T('Sinopsis','Synopsis')}</label><textarea id="syn" style="min-height:80px" placeholder="${T('Hasta ahora…','So far…')}"></textarea>`:''}
-  <label for="txt">${r===0?T('Tu cuento','Your story'):T('Y entonces…','And then…')}</label><textarea id="txt" placeholder="${r===0?T('Había una vez…','Once upon a time…'):''}"></textarea>
-  <div class="row"><button id="sendTurn">${T('Paso el turno','Pass the turn')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
+  ${recHTML()}
+  <div class="${REC?'hide':''}"><label for="txt">${r===0?T('Tu cuento','Your story'):T('Sinopsis, y sigue contando','Synopsis, and keep telling')}</label><textarea id="txt" style="min-height:${r?200:140}px" placeholder="${r===0?T('Había una vez…','Once upon a time…'):T('Hasta ahora… y entonces…','So far… and then…')}"></textarea></div>
+  ${r===2?titleHTML():''}
+  <div class="row ${REC?'hide':''}"><button id="sendTurn">${T('Paso el turno','Pass the turn')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p id="msg" role="status"></p><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
  }else{
-  a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${esc(p.name)}</h2><p class="note">${T('Su carta','Their card')}: <b>${esc(c)}</b></p><p class="think" id="thinkMsg">${T('Está contando…','Telling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está escribiendo en su teléfono. Su cuento aparecerá abajo cuando pase el turno.`,`${esc(p.name)} is writing on their phone. Their story will appear below when they pass the turn.`)}</p>`:''}<div id="manual"></div>`;
+  a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${esc(p.name)}</h2><p class="note">${T('Su carta','Their card')}: <b>${esc(c)}</b></p><p class="think" id="thinkMsg">${T('Está contando…','Telling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está contando en su teléfono. Su cuento aparecerá abajo cuando pase el turno.`,`${esc(p.name)} is telling it on their phone. Their story will appear below when they pass the turn.`)}</p>`:''}<div id="manual"></div>`;
  }
 }
 async function step(){
@@ -701,10 +743,10 @@ async function step(){
  const prompt=`Juegas "Creando Cuentos Maravillosos", un juego de cuentos en ronda. Eres ${p.name}. Cada jugador cuenta su propio cuento en tres turnos, guiado por tres cartas de función (en orden: ${p.cards.map(cardName).join(', ')}) y dos chispas: ${p.chispas.join(' y ')}. ${styleTxt()}
 ${sofar?'Tu cuento hasta ahora:\n'+sofar+'\n':''}
 Ronda ${r+1} de 3. ${task}
-Responde solo con JSON: {"synopsis":"...","text":"..."}`;
+${r===2?`Ponle nombre a tu cuento (2 a 6 palabras). `:''}Responde solo con JSON: {"synopsis":"...","text":"..."${r===2?',"title":"..."':''}}`;
  const tn=G.turn;
  try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};
-  busy=false;commit(r===0?'':String(o.synopsis||'').trim(),t,r,tn);
+  busy=false;commit(r===0?'':String(o.synopsis||'').trim(),t,r,tn,{title:cleanTitle(o.title)});
  }catch(e){busy=false;manual(T(`Escribe tú el turno de ${p.name} (carta: ${c})`,`Write ${p.name}'s turn yourself (card: ${c})`),(txt)=>commit('',txt,r,tn),e)}
 }
 let mDraft={k:'',v:''};
@@ -715,11 +757,11 @@ function manual(label,done,e){
  $('mgo').onclick=()=>{const t=$('mtxt').value.trim();if(t)done(t)};
  $('mretry').onclick=()=>{m.innerHTML='';if($('thinkMsg'))$('thinkMsg').textContent=T('Está contando…','Telling…');G.phase==='retell'?retellStep():step()};
 }
-async function commit(syn,text,r,tn){
+async function commit(syn,text,r,tn,x={}){
  if(r==null){r=G.round;tn=G.turn}
  const ok=await act(g=>{
   if(g.phase!=='round'||g.round!==r||g.turn!==tn)return false; // that turn was already played
-  g.players[g.order[tn]].parts.push({syn,text});
+  const q=g.players[g.order[tn]];q.parts.push(x.audio?{syn,text,audio:x.audio}:{syn,text});if(r===2&&x.title)q.title=x.title;
   g.turn++;if(g.turn>=g.players.length){g.turn=0;g.round++}
   if(g.round>=3){g.phase='coin'}
  });
@@ -730,7 +772,7 @@ function renderCoin(a){
  a.innerHTML=`<h2>${T('Cara o sello','Heads or tails')}</h2><p class="note">${T('Cara: cada cuento pasa a la derecha. Sello: a la izquierda. Quien lo recibe se queda con sus cartas y sus chispas, y lo recuenta como suyo.','Heads: each story passes to the right. Tails: to the left. Whoever receives it takes its cards and sparks and retells it as their own.')}</p>
  <div class="coin" id="coin">${G.coin?esc(G.coin==='cara'?T('Cara','Heads'):T('Sello','Tails')):'?'}</div>
  <div class="row" style="justify-content:center">${G.coin?`<button id="toRetell">${T('A recontar','Retell')}</button>`:`<button id="flip">${T('Lanzar la moneda','Flip the coin')}</button>`}</div>
- ${G.coin?`<p class="note" style="text-align:center">${T('Los cuentos pasan a la','Stories pass to the')} ${G.coin==='cara'?T('derecha','right'):T('izquierda','left')}.</p>`:''}`;
+ ${G.coin?`<p class="note" style="text-align:center">${T('Los cuentos pasan a la','Stories pass to the')} ${G.coin==='cara'?T('derecha','right'):T('izquierda','left')}.</p>`:''}<p id="msg" role="status"></p>`;
 }
 async function flip(){
  const ok=await act(g=>{if(g.phase!=='coin'||g.coin)return false;const n=g.players.length;
@@ -748,11 +790,13 @@ function renderRetell(a){
   a.innerHTML=`<h2>${T('Recuenta el cuento de','Retell the story of')} ${esc(src.name)}</h2><p class="note">${T('Ahora es tuyo. Mismas cartas en su orden, mismas chispas. Puedes cambiar el final, el color, lo que quieras.','Now it is yours. Same cards in order, same sparks. Change the ending, the colour, anything you like.')}</p>
   <div class="cards">${src.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`)})).join('')}</div>
   <p>${T('Chispas','Sparks')}: ${src.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
-  <details><summary class="note">${T('Releer el cuento original','Reread the original story')}</summary><div class="story" style="margin-top:6px"><p style="white-space:pre-wrap">${esc(full)}</p></div></details>
-  <label for="rtxt">${T('Tu versión','Your version')}</label><textarea id="rtxt" style="min-height:200px" placeholder="${T('Había una vez…','Once upon a time…')}"></textarea>
-  <div class="row"><button id="sendRetell">${T('Listo','Done')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
+  <details><summary class="note">${T('Releer el cuento original','Reread the original story')}</summary><div class="story" style="margin-top:6px"><p style="white-space:pre-wrap">${esc(full)}</p>${src.parts.map(x=>auBtn(x.audio)).join('')}</div></details>
+  ${recHTML()}
+  <div class="${REC?'hide':''}"><label for="rtxt">${T('Tu versión','Your version')}</label><textarea id="rtxt" style="min-height:200px" placeholder="${T('Había una vez…','Once upon a time…')}"></textarea></div>
+  ${titleHTML()}
+  <div class="row ${REC?'hide':''}"><button id="sendRetell">${T('Listo','Done')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p id="msg" role="status"></p><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
  }else{
-  a.innerHTML=`<h2>${esc(p.name)} ${T('recuenta el cuento de','retells the story of')} ${esc(src.name)}</h2><p class="think" id="thinkMsg">${T('Está recontando…','Retelling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está escribiendo en su teléfono.`,`${esc(p.name)} is writing on their phone.`)}</p>`:''}<div id="manual"></div>`;
+  a.innerHTML=`<h2>${esc(p.name)} ${T('recuenta el cuento de','retells the story of')} ${esc(src.name)}</h2><p class="think" id="thinkMsg">${T('Está recontando…','Retelling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está contando en su teléfono.`,`${esc(p.name)} is telling it on their phone.`)}</p>`:''}<div id="manual"></div>`;
  }
 }
 async function retellStep(){
@@ -763,28 +807,31 @@ async function retellStep(){
 
 ${src.parts.map(x=>x.text).join('\n\n')}
 
-Ahora recuéntalo como tuyo: mismas funciones en el mismo orden y mismas chispas, pero con tu voz. Puedes cambiar el final, el color, los detalles, lo que quieras. Que se reconozca el cuento pero que sea otro. ${styleTxt()} Entre 8 y 14 frases, de corrido, sin sinopsis. Responde solo con JSON: {"text":"..."}`;
+Ahora recuéntalo como tuyo: mismas funciones en el mismo orden y mismas chispas, pero con tu voz. Puedes cambiar el final, el color, los detalles, lo que quieras. Que se reconozca el cuento pero que sea otro. ${styleTxt()} Entre 8 y 14 frases, de corrido, sin sinopsis. Ponle un nombre nuevo (2 a 6 palabras). Responde solo con JSON: {"text":"...","title":"..."}`;
  const rt=G.rturn;
- try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};busy=false;commitRetell(t,rt)}
+ try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};busy=false;commitRetell(t,rt,{title:cleanTitle(o.title)})}
  catch(e){busy=false;manual(T(`Escribe tú la versión de ${p.name}`,`Write ${p.name}'s version yourself`),t=>commitRetell(t,rt),e)}
 }
-async function commitRetell(t,rt){
+async function commitRetell(t,rt,x={}){
  if(rt==null)rt=G.rturn;
  const ok=await act(g=>{
   if(g.phase!=='retell'||g.rturn!==rt)return false;
-  g.players[g.order[rt]].retell=t;g.rturn++;
+  const q=g.players[g.order[rt]];q.retell=t;if(x.audio)q.raudio=x.audio;if(x.title)q.rtitle=x.title;g.rturn++;
   if(g.rturn>=g.players.length){g.phase='vote'}
  });
- if(!ok||G.paused)return;if(G.phase==='retell')retellStep();else if(G.phase==='vote')claudeVotes();
+ if(ok&&!G.paused){if(G.phase==='retell')retellStep();else if(G.phase==='vote')claudeVotes()}
+ return ok;
 }
 function stories(){
  const out=[];
  G.players.forEach((p,i)=>{
-  out.push({id:'o'+i,author:i,title:T(`El cuento de ${p.name}`,`${p.name}'s story`),text:p.parts.map(x=>x.text).join('\n\n')});
-  out.push({id:'r'+i,author:i,title:T(`${p.name} recuenta el cuento de ${G.players[p.retellOf].name}`,`${p.name} retells ${G.players[p.retellOf].name}'s story`),text:p.retell});
+  const by=T(`El cuento de ${p.name}`,`${p.name}'s story`),rby=T(`${p.name} recuenta el cuento de ${G.players[p.retellOf].name}`,`${p.name} retells ${G.players[p.retellOf].name}'s story`);
+  out.push({id:'o'+i,author:i,title:p.title||by,by,text:p.parts.map(x=>x.text).filter(Boolean).join('\n\n'),audio:p.parts.map(x=>x.audio).filter(Boolean)});
+  out.push({id:'r'+i,author:i,title:p.rtitle||rby,by:rby,text:p.retell||'',audio:p.raudio?[p.raudio]:[]});
  });
  return out;
 }
+const fullHTML=s=>`${s.text?`<p style="white-space:pre-wrap">${esc(s.text)}</p>`:''}${s.audio.map((x,k)=>auBtn(x,s.audio.length>1?k+1:0)).join('')}`;
 let voteBusy=false;
 async function claudeVotes(){
  if(voteBusy||!runsClaude()||!G||G.phase!=='vote')return;voteBusy=true;
@@ -792,25 +839,97 @@ async function claudeVotes(){
  for(const [i,p] of G.players.entries()){if(p.human||G.votes[i])continue;
   const opts=S.filter(s=>s.author!==i);
   let v=null;
-  try{const r=await ask(`Juego de cuentos. Eres ${p.name}. Vota por el mejor cuento de la mesa (no puedes votar por los tuyos). Valora la sorpresa, las imágenes y cómo se cumplen las funciones.\n\n${opts.map(s=>`[${s.id}] ${s.title}:\n${s.text}`).join('\n\n')}\n\n${T('','Write "why" in English. ')}Responde solo con JSON: {"vote":"id","why":"una frase"}`,'quick');
+  try{const r=await ask(`Juego de cuentos. Eres ${p.name}. Vota por el mejor cuento de la mesa (no puedes votar por los tuyos). Valora la sorpresa, las imágenes y cómo se cumplen las funciones.\n\n${opts.map(s=>`[${s.id}] ${s.title}:\n${s.text||'(contado en voz)'}`).join('\n\n')}\n\n${T('','Write "why" in English. ')}Responde solo con JSON: {"vote":"id","why":"una frase"}`,'quick');
    if(opts.some(s=>s.id===r.vote))v={id:r.vote,why:String(r.why||'').slice(0,240)}}catch(e){}
   if(!v)v={id:shuffle(opts)[0].id,why:T('(voto al azar: Claude no estaba disponible)','(random vote: Claude was not available)')};
   await act(g=>{if(g.phase!=='vote'||g.votes[i])return false;g.votes[i]=v;if(g.players.every((q,k)=>g.votes[k]))g.phase='end'});
  }}finally{voteBusy=false}
 }
+let voteSel=null;
 function renderVote(a){
- const S=stories(),me=human();
- const cv=G.players.map((p,i)=>G.votes[i]&&!p.human?`<li>${esc(p.name)} ${T('vota por','votes for')} <b>${esc(S.find(s=>s.id===G.votes[i].id).title)}</b>. ${esc(G.votes[i].why)}</li>`:'').join('');
- a.innerHTML=`<h2>${T('¿Cuál es el mejor cuento?','Which is the best story?')}</h2><p class="note">${T(`De esta mesa salieron ${S.length} cuentos. Escoge el que va a la plenaria (no los tuyos).`,`This table produced ${S.length} stories. Choose the one that goes to the plenary (not your own).`)}</p>
- <div class="vote">${S.filter(s=>s.author!==me).map(s=>`<label><input type="radio" name="v" value="${s.id}"><span><span class="t">${esc(s.title)}</span><span class="s">${esc(s.text)}</span></span></label>`).join('')}</div>
- <div class="row">${G.votes[me]?`<span class="note">${T('Tu voto está listo. Esperando a','Your vote is in. Waiting for')} ${G.players.filter((p,i)=>!G.votes[i]).map(p=>esc(p.name)).join(', ')}…</span>`:`<button id="castVote">${T('Votar','Vote')}</button>`}</div><ul class="note">${cv}</ul>`;
+ const S=stories(),me=human(),done=G.votes[me],sel=done?done.id:voteSel;
+ const cv=done?G.players.map((p,i)=>G.votes[i]&&!p.human?`<li>${esc(p.name)} ${T('vota por','votes for')} <b>${esc(S.find(s=>s.id===G.votes[i].id).title)}</b>. ${esc(G.votes[i].why)}</li>`:'').join(''):'';
+ a.innerHTML=`<h2>${T('¿Cuál es el mejor cuento?','Which is the best story?')}</h2><p class="note">${T(`De esta mesa salieron ${S.length} cuentos. Toca un nombre para abrirlo. El que quede en amarillo es tu voto. Los tuyos no aparecen, y sabrás de quién es cada uno al final.`,`This table produced ${S.length} stories. Tap a name to open it. The yellow one is your vote. Yours are not listed, and you will learn whose they are at the end.`)}</p>
+ <div class="vote">${S.filter(s=>s.author!==me).map(s=>`<div class="vopt ${s.id===sel?'sel':''}"><button data-vote="${s.id}" aria-pressed="${s.id===sel}" ${done?'disabled style="opacity:1"':''}>${s.id===sel?'✔ ':''}${esc(s.title)}</button>${s.id===sel?`<div class="full">${fullHTML(s)}</div>`:''}</div>`).join('')}</div>
+ <div class="row">${done?`<span class="note">${T('Tu voto está listo. Esperando a','Your vote is in. Waiting for')} ${G.players.filter((p,i)=>!G.votes[i]).map(p=>esc(p.name)).join(', ')}…</span>`:`<button id="castVote" ${sel?'':'disabled'}>${T('Votar','Vote')}</button>`}</div><p id="msg" role="status"></p><ul class="note">${cv}</ul>`;
 }
 function renderEnd(a){
  const S=stories(),t={};Object.values(G.votes).forEach(v=>t[v.id]=(t[v.id]||0)+1);
  const max=Math.max(...Object.values(t));const win=S.filter(s=>t[s.id]===max);
- a.innerHTML=`<h2>${T('A la plenaria','To the plenary')}</h2>${win.map(w=>`<div class="winner"><b>${esc(w.title)}</b> · ${max} ${T('voto','vote')}${max>1?'s':''}</div><div class="story" style="max-height:none"><p style="white-space:pre-wrap">${esc(w.text)}</p></div>`).join('')}
+ a.innerHTML=`<h2>${T('A la plenaria','To the plenary')}</h2>${win.length>1?`<p class="note">${T(`Hubo empate: van ${win.length} cuentos.`,`It is a tie: ${win.length} stories go.`)}</p>`:''}${win.map(w=>`<div class="winner"><b>${esc(w.title)}</b> · ${max} ${T('voto','vote')}${max>1?'s':''}</div>${w.title!==w.by?`<span class="by">${esc(w.by)}</span>`:''}<div class="story" style="max-height:none">${fullHTML(w)}</div>`).join('')}
  <h3 style="margin-top:14px">${T('Votos','Votes')}</h3><ul class="note">${G.players.map((p,i)=>G.votes[i]?`<li>${esc(p.name)}: ${esc(S.find(s=>s.id===G.votes[i].id).title)}${G.votes[i].why?' · '+esc(G.votes[i].why):''}</li>`:'').join('')}</ul>
  <div class="row"><button id="copyAll">${T('Copiar todos los cuentos','Copy all the stories')}</button>${!ONLINE||isHost()?`<button class="ghost" id="again">${T('Otra partida','Another game')}</button>`:`<span class="note">${T('Quien abrió la sala puede empezar otra partida.','Whoever opened the room can start another game.')}</span>`}</div>`;
+}
+
+/* ---------- names and voices ---------- */
+const cleanTitle=v=>String(v||'').trim().replace(/\s+/g,' ').slice(0,80);
+const titleHTML=()=>`<label for="ttl">${T('¿Cuál es el nombre de tu cuento?','What is the name of your story?')}</label><input id="ttl" maxlength="80" autocomplete="off">`;
+function needTitle(){say(T('Falta el nombre de tu cuento. Escríbelo aquí y vuelve a tocar el botón.','Your story needs a name. Write it here, then tap the button again.'),'ttl',true);$('ttl').focus()}
+/* Voice: one recording per turn, in one go. Record, tell, "Mandar". It never sends itself: only the button passes the turn.
+   Needs the private bucket "voces" (supabase-voces.sql). Without it the recording button does not appear and the game goes on with text. */
+let VOICE=false,REC=null,PLAY=null;const MAXREC=600,AURL={};
+const turnKey=()=>!G?'':G.phase==='round'?'r'+G.round+'-'+G.turn:G.phase==='retell'?'t'+G.rturn:'';
+async function checkVoice(){
+ if(VOICE||!ONLINE||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)return;
+ try{const {data}=await SB().storage.getBucket('voces');if(data){VOICE=true;render()}}catch(e){}
+}
+const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function recHTML(){
+ if(!VOICE||!ONLINE)return '';
+ if(!REC)return `<div class="recBox"><button id="recStart">🎙 ${T('Contar con mi voz','Tell it with my voice')}</button><p class="note" style="margin:8px 0 0">${T('Una sola grabación, de una. Todos en la mesa podrán escucharla. Si prefieres, escríbelo abajo.','One recording, in one go. Everyone at the table can listen to it. Or write it below.')}</p></div>`;
+ if(REC.wait)return `<div class="recBox"><p class="live">${T('Permite el micrófono…','Allow the microphone…')}</p></div>`;
+ return `<div class="recBox"><p class="live">${REC.sending?T('Mandando tu voz…','Sending your voice…'):REC.blob?T('Tu grabación está lista','Your recording is ready'):`● ${T('Grabando','Recording')} <span id="recT">${mmss(REC.secs)}</span>`}</p><button id="recSend" ${REC.sending?'disabled':''}>${T('Mandar','Send')}</button></div>`;
+}
+function dropRec(){const r=REC;REC=null;if(!r)return;clearInterval(r.tick);try{if(r.rec&&r.rec.state!=='inactive')r.rec.stop()}catch(e){}if(r.stream)r.stream.getTracks().forEach(t=>t.stop())}
+function recSync(){ // called on every redraw: the recording follows the pause, and ends if the turn is over
+ if(!REC)return;
+ if(REC.k!==turnKey()){dropRec();return}
+ const m=REC.rec;if(!m)return;
+ try{if(G.paused&&m.state==='recording')m.pause();else if(!G.paused&&m.state==='paused')m.resume()}catch(e){}
+}
+async function recStart(){
+ if(REC||!myTurn())return;
+ stopPlay();const me=REC={k:turnKey(),wait:true,secs:0,chunks:[]};render();
+ try{
+  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  if(REC!==me){st.getTracks().forEach(t=>t.stop());return}
+  const mime=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(m=>MediaRecorder.isTypeSupported(m));
+  const m=new MediaRecorder(st,{...(mime?{mimeType:mime}:{}),audioBitsPerSecond:32000});
+  me.stream=st;me.rec=m;me.wait=false;
+  me.done=new Promise(ok=>{m.onstop=()=>{clearInterval(me.tick);st.getTracks().forEach(t=>t.stop());me.blob=new Blob(me.chunks,{type:(m.mimeType||'audio/webm').split(';')[0]});ok();if(REC===me)render()}});
+  m.ondataavailable=e=>{if(e.data&&e.data.size)me.chunks.push(e.data)};
+  m.start(1000);
+  me.tick=setInterval(()=>{if(m.state!=='recording')return;me.secs++;const el=$('recT');if(el)el.textContent=mmss(me.secs);if(me.secs>=MAXREC)m.stop()},1000);
+  render();
+ }catch(e){if(REC===me)REC=null;render();say(e&&e.name==='NotAllowedError'?T('El teléfono no dio permiso para usar el micrófono. Puedes escribir tu cuento abajo.','The phone did not allow the microphone. You can write your story below.'):T('No pude abrir el micrófono. ¿Lo está usando otra aplicación? Puedes escribir tu cuento abajo.','Could not open the microphone. Is another app using it? You can write your story below.'),null,true)}
+}
+async function recSend(){
+ const me=REC;if(!me||me.sending||me.wait)return;
+ if(!me.blob){if(me.rec.state!=='inactive')me.rec.stop();await me.done}
+ if(REC!==me)return;
+ if(!me.blob.size){REC=null;render();say(T('La grabación salió vacía. Intenta otra vez.','The recording came out empty. Try again.'),null,true);return}
+ const round=G.phase==='round',r=G.round,tn=G.turn,rt=G.rturn,title=$('ttl')?cleanTitle($('ttl').value):'',ta=$(round?'txt':'rtxt'),text=ta?ta.value.trim():'';
+ if($('ttl')&&!title){needTitle();return}
+ me.sending=true;render();
+ let ok=false,err=null;
+ try{
+  if(!me.path){const path=`${ONLINE.code}/${UID}/${me.k}-${Date.now()}.${/mp4/.test(me.blob.type)?'m4a':/ogg/.test(me.blob.type)?'ogg':'webm'}`;
+   const {error}=await SB().storage.from('voces').upload(path,me.blob,{contentType:me.blob.type});if(error)throw error;me.path=path}
+  ok=await (round?commit('',text,r,tn,{audio:me.path,title}):commitRetell(text,rt,{audio:me.path,title}));
+ }catch(e){err=e}
+ if(!ok&&REC===me){const old=$('msg')?$('msg').textContent:'';me.sending=false;render();
+  if(err)netErr(err);say((err?'':old+' ')+T('Tu voz no se perdió. Toca Mandar otra vez.','Your voice was not lost. Tap Send again.')+(err?' ('+(err.message||err)+')':''),'recSend',true)}
+}
+const auBtn=(path,k)=>path?`<button class="ghost play" data-au="${esc(path)}" data-n="${k||''}">${PLAY&&PLAY.path===path?'■ '+T('Parar','Stop'):'▶ '+T('Escuchar','Listen')+(k?' '+k:'')}</button>`:'';
+function markPlay(){document.querySelectorAll('[data-au]').forEach(b=>{const on=PLAY&&PLAY.path===b.dataset.au;b.textContent=on?'■ '+T('Parar','Stop'):'▶ '+T('Escuchar','Listen')+(b.dataset.n?' '+b.dataset.n:'')})}
+function stopPlay(){if(PLAY){try{PLAY.el.pause()}catch(e){}PLAY=null;markPlay()}}
+async function play(path,btn){
+ if(PLAY&&PLAY.path===path){stopPlay();return}
+ stopPlay();
+ try{
+  if(!AURL[path]){btn.textContent=T('Cargando…','Loading…');const {data,error}=await SB().storage.from('voces').createSignedUrl(path,21600);if(error)throw error;AURL[path]=data.signedUrl}
+  const el=new Audio(AURL[path]);PLAY={path,el};el.onended=()=>{if(PLAY&&PLAY.el===el)stopPlay()};markPlay();await el.play();
+ }catch(e){if(e&&e.name==='AbortError')return;PLAY=null;markPlay();btn.textContent=T('Toca otra vez para escuchar','Tap again to listen')}
 }
 
 function renderGallery(){
@@ -902,7 +1021,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('button,[data-k]');if(!t)return;
  const id=t.id;
  if(id==='galBtn'){showGal=!showGal;render();return}
- if(id==='pauseBtn'&&G){clearTimeout(idleT);act(g=>{g.paused=true;g.recap=''});return}
+ if(id==='pauseBtn'&&G){clearTimeout(idleT);stopPlay();act(g=>{g.paused=true;g.recap=''});return}
  if(id==='resume'){doResume();return}
  if(id==='goOn'){finishResume();return}
  if(id==='fsBtn'){const el=document.documentElement;try{const pr=document.fullscreenElement?document.exitFullscreen():(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(pr&&pr.then)pr.then(()=>render(),()=>{t.textContent=T('No disponible aquí','Not available here')})}catch(_){t.textContent=T('No disponible aquí','Not available here')}return}
@@ -928,12 +1047,17 @@ document.addEventListener('click',e=>{
  else if(t.dataset.k!=null&&G&&G.phase==='cards'){const k=+t.dataset.k;marked.has(k)?marked.delete(k):marked.add(k);render()}
  else if(id==='swapBtn')doSwap();
  else if(id==='toRound')startRounds();
- else if(id==='sendTurn'){const txt=$('txt').value.trim();if(!txt)return;stopMic();t.disabled=true;commit($('syn')?$('syn').value.trim():'',txt).then(ok=>{if(!ok)t.disabled=false})}
+ else if(id==='sign'){const el=$('action');el.scrollIntoView({behavior:'smooth',block:'start'})}
+ else if(id==='recStart')recStart();
+ else if(id==='recSend')recSend();
+ else if(t.dataset.au)play(t.dataset.au,t);
+ else if(t.dataset.vote){voteSel=t.dataset.vote;render()}
+ else if(id==='sendTurn'){const txt=$('txt').value.trim();if(!txt){say(T('Tu cuento está vacío. Cuéntalo aquí y vuelve a tocar el botón.','Your story is empty. Tell it here, then tap the button again.'),'txt',true);return}const title=$('ttl')?cleanTitle($('ttl').value):'';if($('ttl')&&!title){needTitle();return}stopMic();t.disabled=true;say(T('Mandando tu cuento…','Sending your story…'),'sendTurn');commit('',txt,null,null,{title}).then(ok=>{if(!ok)t.disabled=false})}
  else if(id==='flip')flip();
  else if(id==='toRetell')startRetell();
- else if(id==='sendRetell'){const v=$('rtxt').value.trim();if(!v)return;stopMic();t.disabled=true;commitRetell(v)}
- else if(id==='castVote'){const r=document.querySelector('input[name=v]:checked');if(!r)return;const me=human(),vid=r.value;act(g=>{if(g.phase!=='vote'||g.votes[me])return false;g.votes[me]={id:vid,why:''};if(g.players.every((p,i)=>g.votes[i]))g.phase='end'})}
- else if(id==='copyAll'){const txt=stories().map(s=>s.title+'\n\n'+s.text).join('\n\n———\n\n');navigator.clipboard.writeText(txt).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
+ else if(id==='sendRetell'){const v=$('rtxt').value.trim();if(!v){say(T('Tu versión está vacía. Cuéntala aquí y vuelve a tocar el botón.','Your version is empty. Tell it here, then tap the button again.'),'rtxt',true);return}const title=cleanTitle($('ttl').value);if(!title){needTitle();return}stopMic();t.disabled=true;say(T('Mandando tu cuento…','Sending your story…'),'sendRetell');commitRetell(v,null,{title}).then(ok=>{if(!ok)t.disabled=false})}
+ else if(id==='castVote'){if(!voteSel)return;const me=human(),vid=voteSel;t.disabled=true;act(g=>{if(g.phase!=='vote'||g.votes[me])return false;g.votes[me]={id:vid,why:''};if(g.players.every((p,i)=>g.votes[i]))g.phase='end'}).then(ok=>{if(ok)voteSel=null;else t.disabled=false})}
+ else if(id==='copyAll'){const txt=stories().map(s=>s.title+(s.title!==s.by?'\n'+s.by:'')+'\n\n'+(s.text||T('(contado en voz)','(told aloud)'))).join('\n\n———\n\n');navigator.clipboard.writeText(txt).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
  else if(t.classList.contains('mic'))toggleMic();
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&(e.target.dataset.k!=null||(e.target.dataset.draw!=null&&e.target.tagName!=='BUTTON'))){e.preventDefault();e.target.click()}});
