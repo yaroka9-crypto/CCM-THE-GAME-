@@ -546,7 +546,7 @@ function renderScreen(){
  else if(ph==='setup'&&menu==='home')renderChooser(a);
  else if(ph==='lobby')renderLobby(a);
  else if(ph==='setup')a.innerHTML=`${heroHtml()}<h2>${T('La mesa','The table')}</h2>
-  <label for="pname">${T('Tu nombre','Your name')}</label><input id="pname" value="${T('Yaroka','')}" maxlength="40">
+  <label for="pname">${T('Tu nombre','Your name')}</label><input id="pname" value="${esc(myName())}" maxlength="40">
   <label for="nC">${T('¿Cuántas voces de Claude en la mesa?','How many Claude voices at the table?')}</label>
   <select id="nC"><option value="1">1 (${T('dos jugadores','two players')})</option><option value="2" selected>2 (${T('tres jugadores','three players')})</option><option value="3">3 (${T('cuatro jugadores','four players')})</option><option value="4">4 (${T('cinco jugadores','five players')})</option></select>
   <label for="nouns">${T('Tus sustantivos (3 o 4, concretos, separados por comas)','Your nouns (3 or 4, concrete, separated by commas)')}</label>
