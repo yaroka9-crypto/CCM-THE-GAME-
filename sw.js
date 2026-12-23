@@ -1,6 +1,6 @@
 // Network first: you always get the newest version of the game; the saved copy is used only offline.
-const CACHE_NAME = 'ccm-v2';
-const ASSETS = ['./', './index.html', './manifest.json', './logo.jpg', './mantel.jpg', './nina.jpg'];
+const CACHE_NAME = 'ccm-v3';
+const ASSETS = ['./', './index.html', './supabase.js', './manifest.json', './logo.jpg', './mantel.jpg', './nina.jpg'];
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
