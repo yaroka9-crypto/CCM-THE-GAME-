@@ -1,11 +1,17 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script><!-- @supabase/supabase-js 2.120.1, served from here so the rooms do not depend on another site -->
 <script>
   const SUPABASE_URL = 'https://rdcjzwksmoghmmaeftic.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJkY2p6d2tzbW9naG1tYWVmdGljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MTUyOTAsImV4cCI6MjExMzI5MTI5MH0.7Y1sxjmWC0-TwEJY3uA5wPa8vrlI6_K5LBYifCIKbpg';
-  window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // A request with no answer in 15 seconds is cancelled, so the player sees a message instead of waiting forever.
+  const fetchWithLimit = (url, opts = {}) => {
+    if (opts.signal) return fetch(url, opts);
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+    return fetch(url, { ...opts, signal: c.signal }).finally(() => clearTimeout(t));
+  };
+  if (window.supabase) window.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: fetchWithLimit } });
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -169,6 +175,7 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .mode svg{flex:none;width:56px;height:56px}
 .mode b{display:block;font:400 24px/1.05 var(--hand);margin-bottom:2px}
 .mode:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.panel #msg:empty{display:none}.panel #msg{font-size:16px;font-weight:800;color:var(--pt);margin:10px 0 0}.panel #msg.err{color:#b3170f}
 .orLine{text-align:center;margin:18px 0 4px;font:400 22px/1 var(--hand);color:var(--red)}
 .codeIn{text-transform:uppercase;letter-spacing:.3em;font-size:24px;text-align:center}
 .who{list-style:none;padding:0;margin:8px 0}.who li{display:flex;gap:8px;align-items:center;padding:4px 0}
@@ -246,7 +253,7 @@ async function act(fn){
  }
  netErr({message:T('Otro jugador estaba cambiando la mesa al mismo tiempo. Intenta de nuevo.','Another player was changing the table at the same time. Try again.')});return false;
 }
-function netErr(e){console.warn(e);const m=$('msg')||$('netMsg');const t=(e&&e.message)||String(e);if(m){m.textContent=(/anonymous/i.test(t)?T('Falta activar el inicio de sesión anónimo en Supabase. ','Anonymous sign-in is not enabled in Supabase. '):'')+T('Error: ','Error: ')+t;m.classList.add('err')}}
+function netErr(e){console.warn(e);const m=$('msg')||$('netMsg');let t=(e&&e.message)||String(e);if((e&&e.name==='AbortError')||/abort|timeout|failed to fetch|networkerror|load failed/i.test(t))t=T('No hubo respuesta del servidor de las salas. Revisa tu conexión e intenta otra vez.','The room server did not answer. Check your connection and try again.')+' ('+t+')';if(m){m.textContent=(/anonymous/i.test(t)?T('Falta activar el inicio de sesión anónimo en Supabase. ','Anonymous sign-in is not enabled in Supabase. '):'')+T('Error: ','Error: ')+t;m.classList.add('err');m.scrollIntoView({block:'nearest'})}}
 
 function drawSteps(){
  const cur=PHASES.findIndex(p=>p[0]===phaseId());
@@ -331,6 +338,15 @@ const urlRoom=()=>new URLSearchParams(location.search).get('sala')||''; // an in
 const roomLink=c=>location.origin+location.pathname+'?sala='+c;
 const newPlayer=(name,uid)=>({name,uid,human:true,nouns:[],chispas:[],cards:[],parts:[],swapped:false});
 const parseNouns=v=>String(v||'').split(/[,;\n]+/).map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,4);
+// Shows a message right under the button or field it is about, where the player is looking.
+function say(text,under,err){
+ const m=$('msg');if(!m)return;
+ const at=under&&$(under);if(at)(at.closest('.row')||at).after(m);
+ m.textContent=text;m.classList.toggle('err',!!err);
+ m.scrollIntoView({block:'nearest'});
+}
+function needName(){say(T('Escribe tu nombre aquí arriba y vuelve a tocar el botón.','Write your name above, then tap the button again.'),'pname',true);$('pname').focus()}
+const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no({name:'AbortError',message:'timeout'}),ms))]);
 async function ensureAuth(){
  if(!SB())throw {message:T('No cargó Supabase. Revisa tu conexión.','Supabase did not load. Check your connection.')};
  const {data:{session}}=await SB().auth.getSession();
@@ -370,11 +386,11 @@ async function enterRoom(code,st,ver){
 }
 async function createRoom(){
  const name=($('pname').value.trim()).slice(0,40);
- if(!name){$('msg').textContent=T('Escribe tu nombre.','Write your name.');return}
+ if(!name){needName();return}
  try{localStorage.setItem('ccm-name',name)}catch(e){}
- netBusy=true;$('msg').textContent=T('Abriendo la sala…','Opening the room…');
+ netBusy=true;say(T('Abriendo la sala…','Opening the room…'),'mCreate');
  try{
-  await ensureAuth();
+  await limit(ensureAuth(),20000);
   let code=null,state=null;
   for(let k=0;k<8&&!code;k++){
    const c=genCode();
@@ -391,12 +407,12 @@ async function createRoom(){
 async function joinRoom(){
  const name=($('pname').value.trim()).slice(0,40);
  const code=($('jcode').value||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
- if(!name){$('msg').textContent=T('Escribe tu nombre.','Write your name.');return}
- if(code.length!==4){$('msg').textContent=T('El código de la sala tiene 4 letras.','The room code has 4 letters.');return}
+ if(!name){needName();return}
+ if(code.length!==4){say(T('El código de la sala tiene 4 letras.','The room code has 4 letters.'),'jcode',true);return}
  try{localStorage.setItem('ccm-name',name)}catch(e){}
- netBusy=true;$('msg').textContent=T('Buscando la sala…','Looking for the room…');
+ netBusy=true;say(T('Buscando la sala…','Looking for the room…'),'mJoin');
  try{
-  await ensureAuth();
+  await limit(ensureAuth(),20000);
   const {error:e1}=await SB().from('players').upsert({room_code:code,user_id:UID,name},{onConflict:'room_code,user_id'});
   if(e1){if(e1.code==='23503')throw {message:T(`No existe la sala ${code}. Revisa el código.`,`Room ${code} does not exist. Check the code.`)};throw e1}
   const {data:room,error:e2}=await SB().from('rooms').select('state,version').eq('code',code).maybeSingle();
