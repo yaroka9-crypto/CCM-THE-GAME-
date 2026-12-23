@@ -10,7 +10,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creando Cuentos Maravillosos</title>
-<meta name="claude:search" content="Prototipo de un juego narrativo de mesa para dos o más jugadores, aquí una persona y una o varias voces de Claude. Cada jugador recibe tres cartas de función del cuento y dos chispas (sustantivos sorteados por letra y número), narra su cuento en tres rondas con sinopsis, y al final una moneda decide hacia qué lado se pasan los cuentos para recontarlos. Termina con una votación del mejor cuento. Parecido a juegos de cartas de cuentacuentos.">
+<meta name="claude:search" content="Prototipo de un juego narrativo de mesa para dos o más jugadores, con una pantalla inicial para elegir entre jugar con amigos en línea o a solas con Claude. Cada jugador recibe tres cartas de función del cuento y dos chispas (sustantivos sorteados por letra y número), narra su cuento en tres rondas con sinopsis, y al final una moneda decide hacia qué lado se pasan los cuentos para recontarlos. Termina con una votación del mejor cuento. Parecido a juegos de cartas de cuentacuentos.">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#c4261d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +20,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg) radial-gradient(circle at 20% 10%,rgba(255,255,255,.08) 0 2px,transparent 3px) 0 0/26px 26px;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
-header{padding:14px 14px 4px;max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+header{padding:14px 14px 10px;max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 h1{font:400 clamp(30px,7vw,48px)/1 var(--hand);margin:0;color:var(--yellow);text-shadow:3px 3px 0 var(--line)}
 h2{font:400 28px/1.05 var(--hand);margin:0 0 8px}
 h3{font:400 22px/1.1 var(--hand);margin:0}
@@ -161,6 +161,14 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .pauseBox .recap{text-align:left;background:#fff;border:3px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;font-size:16px}
 @media(prefers-reduced-motion:reduce){.nudge{animation:none}}
 .roomCode{font:400 64px/1 var(--hand);letter-spacing:.18em;text-align:center;background:var(--paper);color:var(--pt);border:4px solid var(--line);border-radius:18px;padding:10px 0 6px;margin:8px 0;box-shadow:4px 4px 0 var(--line)}
+.choose .hero{margin-bottom:8px}.choose .hero img{height:clamp(130px,30vw,240px);object-position:50% 48%}
+.modes{display:grid;gap:12px;margin-top:8px}
+.mode{display:flex;align-items:center;gap:12px;width:100%;text-align:left;text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:18px;border:3px solid var(--line);background:var(--yellow);color:var(--line);box-shadow:4px 4px 0 var(--line);line-height:1.35}
+.mode:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+.mode.alt{background:#fff}
+.mode svg{flex:none;width:56px;height:56px}
+.mode b{display:block;font:400 24px/1.05 var(--hand);margin-bottom:2px}
+.mode:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .orLine{text-align:center;margin:18px 0 4px;font:400 22px/1 var(--hand);color:var(--red)}
 .codeIn{text-transform:uppercase;letter-spacing:.3em;font-size:24px;text-align:center}
 .who{list-style:none;padding:0;margin:8px 0}.who li{display:flex;gap:8px;align-items:center;padding:4px 0}
@@ -171,7 +179,7 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 </head>
 <body>
 <header>
-  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.3 · salas en línea</p></div></div>
+  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.4 · elige cómo jugar</p></div></div>
   <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
 </header>
 <main>
@@ -195,6 +203,7 @@ const VOICES=['Claude Río','Claude Viento','Claude Fuego','Claude Tierra'];
 const PHASES=[['setup','Mesa','Table'],['chispas','Chispas','Sparks'],['cards','Cartas','Cards'],['r0','Ronda 1','Round 1'],['r1','Ronda 2','Round 2'],['r2','Ronda 3','Round 3'],['coin','Cara o sello','Heads or tails'],['retell','Recontar','Retell'],['vote','Votar','Vote'],['end','Plenaria','Plenary']];
 const LET='ABCDEFGHIJKL';
 let LANG='es';try{LANG=localStorage.getItem('ccm-lang')||'es'}catch(e){}
+{const l=new URLSearchParams(location.search).get('lang');if(l==='es'||l==='en'){LANG=l;try{localStorage.setItem('ccm-lang',l)}catch(e){}}}
 const T=(es,en)=>LANG==='en'?en:es;
 const EN={"Victoria": "Victory", "Una visión": "A vision", "Una misión difícil": "A difficult mission", "Una marca por vida": "A lifelong mark", "Una gran travesía": "A great journey", "Una enseñanza": "A teaching", "Una despedida": "A farewell", "Una derrota": "A defeat", "Un don o regalo mágico": "A magical gift", "Un dilema": "A dilemma", "Traición": "Betrayal", "Separación": "Separation", "Sacrificio por otro": "Sacrifice for another", "Romper una promesa": "Breaking a promise", "Robo": "Theft", "Rescate": "Rescue", "Prohibición": "Prohibition", "Persecución": "Pursuit", "Opresión": "Oppression", "Mantener o revelar un secreto": "Keeping or revealing a secret", "Lucha por lo justo": "Fighting for what is right", "Locura de amor": "Madness of love", "Liberación": "Liberation", "La palabra dulce": "The sweet word", "Injuria o mentira": "Insult or lie", "Infatuación u obsesión": "Infatuation or obsession", "Humillación": "Humiliation", "Hacer una promesa": "Making a promise", "Gran pérdida": "Great loss", "Gloria": "Glory", "Engaño": "Deceit", "Encuentro fortuito": "Chance encounter", "Emparejamiento o matrimonio": "Pairing or marriage", "Embarazo o plantar una semilla": "Pregnancy or planting a seed", "El antagonista es revelado": "The antagonist is revealed", "Desilusión": "Disillusion", "Declaración de un reto": "Declaring a challenge", "De incógnito": "Incognito", "Cumplir una promesa": "Fulfilling a promise", "Creación": "Creation", "Confrontando al antagonista": "Confronting the antagonist", "Celebración": "Celebration", "Breakthrough": "Breakthrough", "Arriesgándolo todo": "Risking it all", "Amigo de por vida": "Friend for life", "Alianza": "Alliance", "Alejamiento": "Going away", "Al infinito": "To infinity", "Calumnia": "Slander", "Un gran sacrificio": "A great sacrifice", "Un mensaje divino": "A divine message", "Claridad o conciencia": "Clarity or awareness", "Perder el camino": "Losing the way", "Acusación falsa": "False accusation", "Deseo insensato": "Unwise wish", "Hambruna": "Famine", "Contemplación": "Contemplation", "Transgresión": "Transgression", "Complicidad": "Complicity", "Fechoría": "Villainy", "Mediación": "Mediation", "Partida": "Departure", "Prueba": "Proof", "Reacción del héroe": "The hero's reaction", "Lucha": "Fight", "Enmienda": "Amends", "Regreso": "Return", "Socorro": "Help", "Fingimiento": "Pretense", "Reconocimiento": "Recognition", "Transfiguración": "Transfiguration", "Castigo": "Punishment", "Disfraz": "Disguise", "Escudo": "Shield", "Marca": "Mark", "Combate": "Combat", "Camino a la libertad": "Road to freedom", "El héroe aparece": "The hero appears", "Unión": "Union", "Descubrimiento": "Unveiling", "Reparación": "Reparation", "Transformación": "Transformation", "Auxilio": "Aid", "Dicha absoluta": "Absolute joy", "Carencia": "Lack", "Libertad": "Freedom"};
 const cn=n=>LANG==='en'?(EN[n]||n):n;
@@ -218,7 +227,7 @@ const cardName=i=>cn(DECK[i][0]);
 const N=()=>G.players.length;
 const human=()=>ONLINE?G.players.findIndex(p=>p.uid===UID):G.players.findIndex(p=>p.human);
 /* Online state. ONLINE={code} when playing in a room; UID = this phone's anonymous Supabase user. */
-let ONLINE=null,UID=null,VER=0,CHAN=null,HERE=new Set(),menu='home',nClaudeSel=0,netBusy=false;
+let ONLINE=null,UID=null,VER=0,CHAN=null,HERE=new Set(),menu='home',nClaudeSel=0,netBusy=false; // menu: home = choose how to play, friends = rooms, local = one phone
 const SB=()=>window.supabaseClient;
 const isHost=()=>!!(ONLINE&&G&&G.host===UID);
 const runsClaude=()=>!ONLINE||isHost(); // only one phone speaks for the Claude voices
@@ -318,6 +327,7 @@ function rulesHTML(){
 const CODE_ABC='ABCDEFGHJKMNPQRSTUVWXYZ'; // no I, L, O: easy to read aloud and type
 const genCode=()=>{let c='';const r=new Uint32Array(4);crypto.getRandomValues(r);for(const x of r)c+=CODE_ABC[x%CODE_ABC.length];return c};
 const myName=()=>{try{return localStorage.getItem('ccm-name')||''}catch(e){return ''}};
+const urlRoom=()=>new URLSearchParams(location.search).get('sala')||''; // an invitation goes straight to its room
 const roomLink=c=>location.origin+location.pathname+'?sala='+c;
 const newPlayer=(name,uid)=>({name,uid,human:true,nouns:[],chispas:[],cards:[],parts:[],swapped:false});
 const parseNouns=v=>String(v||'').split(/[,;\n]+/).map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,4);
@@ -400,7 +410,7 @@ async function joinRoom(){
   await enterRoom(code,st,room.version);
   if(human()<0){
    const ok=await act(g=>{if(g.phase!=='lobby'||g.players.length>=6||g.players.some(p=>p.uid===UID))return false;g.players.push(newPlayer(name,UID))});
-   if(!ok&&human()<0){leaveRoom();$('msg').textContent=T('No pude sentarte en esa mesa.','Could not seat you at that table.')}
+   if(!ok&&human()<0){leaveRoom();menu='friends';render();$('msg').textContent=T('No pude sentarte en esa mesa.','Could not seat you at that table.')}
   }
  }catch(e){netErr(e)}
  netBusy=false;
@@ -420,19 +430,28 @@ function leaveRoom(){
  try{history.replaceState(null,'',location.pathname)}catch(e){}
  render();
 }
+/* ---------- opening screen: choose how to play ---------- */
+const seats=cs=>`<svg viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="17" fill="#1f9a4a" stroke="#1d1a17" stroke-width="3"/>${cs.map((c,i)=>{const a=(i/cs.length)*2*Math.PI-Math.PI/2;return `<circle cx="${34+25*Math.cos(a)}" cy="${34+25*Math.sin(a)}" r="7.5" fill="${c}" stroke="#1d1a17" stroke-width="3"/>`}).join('')}</svg>`;
+const heroHtml=()=>`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.')}</figcaption></figure>`;
+function renderChooser(a){
+ const friends=`${seats(['#e2231a','#2a7de1','#ff8a1f','#8a4fd8','#ff4f8b'])}<span><b>${T('Con amigos, en línea','With friends, online')}</b>${T('Cada quien desde su teléfono. Abre una sala o entra con un código.','Everyone on their own phone. Open a room or join with a code.')}</span>`;
+ const solo=`${seats(['#e2231a','#2a7de1'])}<span><b>${T('Solo/a, con Claude','Solo, with Claude')}</b>${T('Claude juega las otras voces de la mesa. Puede pedirte entrar con una cuenta de Claude.','Claude plays the other voices at the table. It may ask you to sign in to a Claude account.')}</span>`;
+ a.innerHTML=`<div class="choose">${heroHtml()}<h2>${T('¿Cómo quieres jugar?','How do you want to play?')}</h2><div class="modes">
+ <button class="mode" id="mFriends">${friends}</button>
+ ${sample?`<button class="mode alt" id="mLocal">${solo}</button>`:`<a class="mode alt" href="${SOLO_URL}#solo-${LANG}" target="_blank" rel="noopener">${solo}</a>`}
+ </div></div>`;
+ $('steps').classList.add('hide');
+}
 function renderMenu(a){
- const q=new URLSearchParams(location.search).get('sala')||'';
- a.innerHTML=`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.')}</figcaption></figure><h2>${T('La mesa','The table')}</h2>
+ const q=urlRoom();
+ a.innerHTML=`${heroHtml()}<h2>${T('Con amigos, en línea','With friends, online')}</h2>
  <label for="pname">${T('Tu nombre','Your name')}</label><input id="pname" value="${esc(myName())}" maxlength="40" autocomplete="nickname">
  ${q?'':`<div class="row"><button id="mCreate">${T('Crear sala','Create a room')}</button></div>`}
  <p class="orLine">${q?T('Te invitaron a la sala','You were invited to room'):T('¿Te invitaron?','Were you invited?')}</p>
  <label for="jcode">${T('Código de la sala (4 letras)','Room code (4 letters)')}</label><input id="jcode" class="codeIn" maxlength="4" value="${esc(q.toUpperCase())}" autocomplete="off" autocapitalize="characters">
  <div class="row"><button id="mJoin" class="${q?'':'ghost'}">${T('Unirse a la sala','Join the room')}</button>${q?`<button class="ghost" id="mCreate">${T('Mejor crear otra sala','Create another room instead')}</button>`:''}</div>
  <p class="note" id="msg" role="status"></p>
- <div class="row" style="margin-top:18px"><button class="ghost" id="mLocal">${T('Jugar en este teléfono (con voces de Claude)','Play on this phone (with Claude voices)')}</button></div>
- ${sample?'':`<p class="orLine">${T('¿Sin compañía?','Nobody to play with?')}</p>
- <div class="row"><a class="btn" href="${SOLO_URL}" target="_blank" rel="noopener">${T('Jugar solo/a con Claude ↗','Play solo with Claude ↗')}</a></div>
- <p class="note">${T('Se abre en Claude, en otra pestaña (puede pedirte entrar con una cuenta de Claude). Allí Claude juega las otras voces.','Opens in Claude in a new tab (it may ask you to sign in to a Claude account). There Claude plays the other voices.')}</p>`}`;
+ <div class="row" style="margin-top:18px"><button class="ghost" id="toHome">${T('Volver','Back')}</button>${sample?'':`<button class="ghost" id="mLocal">${T('Practicar en este teléfono (tú escribes todas las voces)','Practice on this phone (you write every voice)')}</button>`}</div>`;
 }
 function renderLobby(a){
  const me=human(),mine=G.players[me]||{nouns:[]},host=G.players.find(p=>p.uid===G.host);
@@ -517,15 +536,16 @@ function render(){
 }
 function renderScreen(){
  $('galView').classList.toggle('hide',!showGal);$('gameView').classList.toggle('hide',showGal);$('table').classList.toggle('hide',showGal);$('steps').classList.toggle('hide',showGal);
- $('galBtn').textContent=showGal?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G&&menu==='home');$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||showGal);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.3 · salas en línea','Prototype v2.3 · online rooms');document.documentElement.lang=LANG;
+ $('galBtn').textContent=showGal?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||showGal);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.4 · elige cómo jugar','Prototype v2.4 · choose how to play');document.documentElement.lang=LANG;
  if(showGal){renderGallery();return}
  drawSteps();drawTable();
- $('gameView').classList.toggle('actFirst',!!ONLINE&&!!G&&G.phase==='lobby'||(!G&&menu==='home'));
+ $('gameView').classList.toggle('actFirst',!!ONLINE&&!!G&&G.phase==='lobby'||!G);
  const a=$('action');
  const ph=G?G.phase:'setup';
- if(ph==='setup'&&menu!=='local')renderMenu(a);
+ if(ph==='setup'&&(menu==='friends'||(menu==='home'&&urlRoom())))renderMenu(a);
+ else if(ph==='setup'&&menu==='home')renderChooser(a);
  else if(ph==='lobby')renderLobby(a);
- else if(ph==='setup')a.innerHTML=`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.')}</figcaption></figure><h2>${T('La mesa','The table')}</h2>
+ else if(ph==='setup')a.innerHTML=`${heroHtml()}<h2>${T('La mesa','The table')}</h2>
   <label for="pname">${T('Tu nombre','Your name')}</label><input id="pname" value="${T('Yaroka','')}" maxlength="40">
   <label for="nC">${T('¿Cuántas voces de Claude en la mesa?','How many Claude voices at the table?')}</label>
   <select id="nC"><option value="1">1 (${T('dos jugadores','two players')})</option><option value="2" selected>2 (${T('tres jugadores','three players')})</option><option value="3">3 (${T('cuatro jugadores','four players')})</option><option value="4">4 (${T('cinco jugadores','five players')})</option></select>
@@ -877,14 +897,15 @@ document.addEventListener('click',e=>{
  else if(id==='mCreate'){if(!netBusy)createRoom()}
  else if(id==='mJoin'){if(!netBusy)joinRoom()}
  else if(id==='mLocal'){menu='local';render()}
- else if(id==='toHome'){menu='home';render()}
+ else if(id==='mFriends'){menu='friends';render()}
+ else if(id==='toHome'){menu='home';try{history.replaceState(null,'',location.pathname)}catch(_){}render()}
  else if(id==='waBtn'&&ONLINE){window.open('https://wa.me/?text='+encodeURIComponent(shareText()),'_blank')}
  else if(id==='copyLink'&&ONLINE){navigator.clipboard.writeText(shareText()).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
  else if(id==='saveNouns'&&ONLINE){const ns=parseNouns($('lnouns').value);if(ns.length<3){$('msg').textContent=T('Escribe al menos tres sustantivos concretos.','Write at least three concrete nouns.');return}const me=human();act(g=>{if(g.phase!=='lobby'||!g.players[me])return false;g.players[me].nouns=ns})}
  else if(id==='startOnline'&&isHost())startOnline();
  else if(id==='again'&&ONLINE){pick={l:null,n:null};busy=false;marked=new Set();if(isHost())againOnline()}
  else if(id==='newBtn'&&ONLINE){leaveRoom()}
- else if(id==='newBtn'||id==='again'){G=null;menu='home';pick={l:null,n:null};busy=false;try{localStorage.removeItem(KEY)}catch(_){}render()}
+ else if(id==='newBtn'||id==='again'){G=null;menu=id==='again'?'local':'home';pick={l:null,n:null};busy=false;try{localStorage.removeItem(KEY)}catch(_){}render()}
  else if(t.classList.contains('slot')&&!t.disabled){const col=t.dataset.col,x=+t.dataset.x;pick[col==='L'?'l':'n']=x;render()}
  else if(id==='takeCh')takeChispas();
  else if(id==='toCards')dealCards();
@@ -922,7 +943,8 @@ function stopMic(){if(dictOn&&dict)dict.stop().catch(()=>{})}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{}); // lets the phone "add to home screen" 
 loadArt();G=load();
 if(G&&G.phase==='vote'&&G.players.some((p,i)=>!p.human&&!G.votes[i]))setTimeout(claudeVotes,0);
-if(new URLSearchParams(location.search).get('sala'))G=null;
+if(urlRoom())G=null;
+if(!G&&new URLSearchParams(location.search).get('jugar')==='amigos')menu='friends'; // link from the Claude copy of the game
 render();
 (async()=>{ // back to your online table (from the WhatsApp link or after closing the page)
  const urlSala=new URLSearchParams(location.search).get('sala');let want=urlSala;let stored=null;try{stored=localStorage.getItem('ccm-room')}catch(e){}
