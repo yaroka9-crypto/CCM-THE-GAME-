@@ -851,6 +851,7 @@ function renderGallery(){
  <p class="note">${T('Los dibujos se guardan en este navegador. En la versión online se compartirán con la mesa.','Drawings are saved in this browser. In the online version they will be shared with the table.')}</p>`;
 }
 /* ---------- the plenary: public archive of winning stories (supabase-plenaria.sql) ---------- */
+// PL.shelf: the list shows only the house stories (link ?plenaria=yaroka).
 // PL.view: null = closed, 'list', 'read' or 'form'. PL.key = the caretaker's key, which can remove any story.
 // HOUSE: stories written before the online tables (cuentos.json). They carry no cards or sparks, because none were recorded.
 let HOUSE=null;
@@ -860,7 +861,7 @@ function houseList(){ // same search and language filter as the tables; a story 
  return L.filter(t=>t.lang===LANG||!L.some(o=>o.work===t.work&&o.lang===LANG));
 }
 const taleOf=id=>typeof id==='string'?(HOUSE||[]).find(t=>t.id===id):PL.rows.find(t=>t.id===id);
-const PL={view:null,id:null,q:'',lang:'',rows:[],more:false,busy:false,err:'',mine:new Set(),ask:false,key:''};
+const PL={view:null,id:null,q:'',lang:'',rows:[],more:false,busy:false,err:'',mine:new Set(),ask:false,key:'',shelf:false};
 try{PL.key=localStorage.getItem('ccm-clave')||''}catch(e){}
 const plain=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const taleId=v=>/^\d+$/.test(v)?+v:v; // tables use numbers, house stories a short name
@@ -880,15 +881,16 @@ function plenInvite(w){ // under the winning story, at the end of an online game
  if((p.uid||G.host)===UID)return `<div class="row"><button id="plenSend">${T('Enviar a la Plenaria','Send to the Plenary')}</button></div>`;
  return `<p class="note">${T(`${esc(p.uid?p.name:G.players.find(q=>q.uid===G.host).name)} puede enviarlo a la Plenaria desde su teléfono.`,`${esc(p.uid?p.name:G.players.find(q=>q.uid===G.host).name)} can send it to the Plenary from their phone.`)}</p>`;
 }
-function plenUrl(){if(ONLINE)return;try{history.replaceState(null,'',location.pathname+(PL.view==='read'?'?cuento='+PL.id:PL.view?'?plenaria':''))}catch(e){}}
+function plenUrl(){if(ONLINE)return;try{history.replaceState(null,'',location.pathname+(PL.view==='read'?'?cuento='+PL.id:PL.view?'?plenaria'+(PL.shelf?'=yaroka':''):''))}catch(e){}}
 function openPlen(v,id){showGal=false;PL.view=v;PL.id=id||null;PL.ask=false;PL.err='';plenUrl();render();drawPlen();scrollTo(0,0);if(v==='list')loadPlen();if(v==='read')loadTale(id);loadMine()}
-function closePlen(){PL.view=null;plenUrl();render();scrollTo(0,0)}
+function openShelf(on){PL.shelf=on;PL.q=PL.lang='';openPlen('list')}
+function closePlen(){PL.view=null;PL.shelf=false;plenUrl();render();scrollTo(0,0)}
 async function loadMine(){ // which stories were sent from this phone (never signs anyone in just for reading)
  try{const {data:{session}}=await SB().auth.getSession();if(!session)return;const {data}=await SB().rpc('ccm_mis_cuentos');PL.mine=new Set((data||[]).map(Number));if(PL.view==='read')drawPlen()}catch(e){}
 }
 let plSeq=0;
 async function loadPlen(more){
- loadHouse().then(drawTales);
+ loadHouse().then(drawTales);if(PL.shelf)return;
  const n=++plSeq;PL.busy=true;PL.err='';if(!more)PL.rows=[];drawTales();
  try{
   if(!SB())throw {message:T('No cargó Supabase.','Supabase did not load.')};
@@ -913,7 +915,8 @@ const taleBy=t=>t.work?esc(t.by+' · '+t.when):esc([(t.signature||T('Anónimo','
 const excerpt=x=>x.length>220?x.slice(0,220).replace(/\s+\S*$/,'')+'…':x;
 function drawTales(){
  const l=$('plList');if(!l)return;
- const H=PL.busy||PL.more?[]:houseList(),card=t=>`<button class="plTale" data-tale="${esc(t.id)}">${taleCards(t)}<b>${esc(t.title)}</b>${esc(excerpt(t.body))}<span class="by">${taleBy(t)}</span></button>`;
+ const H=!PL.shelf&&(PL.busy||PL.more)?[]:houseList(),card=t=>`<button class="plTale" data-tale="${esc(t.id)}">${taleCards(t)}<b>${esc(t.title)}</b>${esc(excerpt(t.body))}<span class="by">${taleBy(t)}</span></button>`;
+ if(PL.shelf){l.innerHTML=H.map(card).join('')||`<p class="think">${T('Trayendo los cuentos…','Bringing the stories…')}</p>`;return}
  l.innerHTML=PL.rows.map(card).join('')
   +(PL.err?`<p class="err">${esc(PL.err)}</p>`:PL.busy?`<p class="think">${T('Trayendo los cuentos…','Bringing the stories…')}</p>`:!PL.rows.length&&!((PL.q||PL.lang)&&H.length)?`<p>${PL.q||PL.lang?T('No hay cuentos con esa búsqueda.','No stories match that search.'):T('Todavía no hay cuentos de las mesas. El primero puede salir de la tuya.','No stories from the tables yet. The first one could come from yours.')}</p>`:PL.more?`<button class="ghost" id="plMore">${T('Ver más cuentos','More stories')}</button>`:'')
   +(H.length?`<h3 style="margin-top:10px">${T('Cuentos de Yaroka','Stories by Yaroka')}</h3><p class="note" style="margin:-8px 0 0">${T('Nacidos jugando, antes de las mesas en línea.','Born playing the game, before the online tables.')}</p>${H.map(card).join('')}`:'');
@@ -921,7 +924,12 @@ function drawTales(){
 }
 function drawPlen(){
  const v=$('plenView');
- if(PL.view==='list'){
+ if(PL.view==='list'&&PL.shelf){
+  v.innerHTML=`<div class="plCover"><div><h2>${T('Cuentos de Yaroka','Stories by Yaroka')}</h2><p>${T('Nacidos jugando Creando Cuentos Maravillosos.','Born playing Creando Cuentos Maravillosos.')}</p></div></div>
+  <div class="plList" id="plList"></div>
+  <div class="row"><button id="plAll">${T('Ver toda la Plenaria','See the whole Plenary')}</button><button class="ghost" id="plClose">${T('Ir al juego','Go to the game')}</button></div>`;
+  drawTales();
+ }else if(PL.view==='list'){
   v.innerHTML=`<div class="plCover"><div><h2>${T('La Plenaria','The Plenary')}</h2><p>${T('Cada mesa vota y manda aquí su mejor cuento.','Each table votes and sends its best story here.')}</p></div></div>
   <input id="plQ" type="search" value="${esc(PL.q)}" aria-label="${T('Buscar un cuento','Search for a story')}" placeholder="${T('Busca una palabra o una carta','Search a word or a card')}">
   <div class="seg"><button data-pl="">${T('Todos','All')}</button><button data-pl="es">Español</button><button data-pl="en">English</button></div>
@@ -935,7 +943,7 @@ function drawPlen(){
    :PL.busy?`<p class="think">${T('Buscando el cuento…','Looking for the story…')}</p>`:PL.err?'':`<p>${T('Este cuento ya no está en la Plenaria.','This story is no longer in the Plenary.')}</p>`)
   +(PL.err?`<p class="err" role="alert">${esc(PL.err)}</p>`:'')
   +(t&&PL.ask?`<div class="plAsk"><b>${T('¿Quitar este cuento de la Plenaria?','Remove this story from the Plenary?')}</b><div class="row"><button id="plRmYes">${T('Sí, quitarlo','Yes, remove it')}</button><button class="ghost" id="plRmNo">${T('Dejarlo','Keep it')}</button></div></div>`:'')
-  +`<div class="row">${t?`<button id="plShare">${T('Enviar por WhatsApp','Send by WhatsApp')}</button><button class="ghost" id="plCopy">${T('Copiar enlace','Copy link')}</button>`:''}<button class="ghost" id="plBack">${T('Todos los cuentos','All the stories')}</button>${ONLINE?`<button class="ghost" id="plClose">${T('Volver a la mesa','Back to the table')}</button>`:''}${can&&!PL.ask?`<button class="ghost" id="plRm">${T('Quitar','Remove')}</button>`:''}</div>`;
+  +`<div class="row">${t?`<button id="plShare">${T('Enviar por WhatsApp','Send by WhatsApp')}</button><button class="ghost" id="plCopy">${T('Copiar enlace','Copy link')}</button>`:''}<button class="ghost" id="plBack">${PL.shelf?T('Cuentos de Yaroka','Stories by Yaroka'):T('Todos los cuentos','All the stories')}</button>${ONLINE?`<button class="ghost" id="plClose">${T('Volver a la mesa','Back to the table')}</button>`:''}${can&&!PL.ask?`<button class="ghost" id="plRm">${T('Quitar','Remove')}</button>`:''}</div>`;
  }else if(PL.view==='form'){
   const w=stories().find(s=>s.id===G.winner);if(!w){closePlen();return}
   const p=G.players[w.author],old={};v.querySelectorAll('#plForm input').forEach(i=>old[i.id]=i.type==='text'?i.value:i.checked);
@@ -981,6 +989,7 @@ async function plenClick(t){
  else if(t.dataset.pl!=null){PL.lang=t.dataset.pl;loadPlen()}
  else if(id==='plMore')loadPlen(true);
  else if(id==='plBack')openPlen('list');
+ else if(id==='plAll')openShelf(false);
  else if(id==='plClose')closePlen();
  else if(id==='plSend')sendTale(t);
  else if(id==='plShare')window.open('https://wa.me/?text='+encodeURIComponent(share()),'_blank');
@@ -1149,7 +1158,7 @@ loadArt();G=load();
 if(G&&G.phase==='vote'&&G.players.some((p,i)=>!p.human&&!G.votes[i]))setTimeout(claudeVotes,0);
 if(urlRoom())G=null;
 if(!G&&new URLSearchParams(location.search).get('jugar')==='amigos')menu='friends'; // link from the Claude copy of the game
-{const u=new URLSearchParams(location.search),c=taleId(u.get('cuento')||'');if(c)openPlen('read',c);else if(u.has('plenaria'))openPlen('list');else render()}
+{const u=new URLSearchParams(location.search),c=taleId(u.get('cuento')||'');if(c)openPlen('read',c);else if(u.get('plenaria')==='yaroka')openShelf(true);else if(u.has('plenaria'))openPlen('list');else render()}
 (async()=>{ // back to your online table (from the WhatsApp link or after closing the page)
  if(PL.view)return;const urlSala=new URLSearchParams(location.search).get('sala');let want=urlSala;let stored=null;try{stored=localStorage.getItem('ccm-room')}catch(e){}
  want=(want||stored||'').toUpperCase();
