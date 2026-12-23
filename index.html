@@ -910,13 +910,13 @@ async function loadTale(id){
 const taleCard=(c,l)=>l==='en'?(EN[c]||c):c;
 const taleCards=t=>!t.cards?'':`<div class="plCards">${t.cards.map(c=>{const art=artOf(c);return `<span>${art?`<img src="${esc(art)}" alt="">`:''}${esc(taleCard(c,t.lang))}</span>`}).join('')}</div>`;
 const taleBy=t=>t.work?esc(t.by+' · '+t.when):esc([(t.signature||T('Anónimo','Anonymous'))+(t.retold?T(' (recontado en la mesa)',' (retold at the table)'):''),t.place,new Date(t.created_at).toLocaleDateString(LANG==='en'?'en-US':'es-CO',{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · '));
-const excerpt=b=>{const x=b.replace(/^I\n+/,'');return x.length>220?x.slice(0,220).replace(/\s+\S*$/,'')+'…':x}; // without the "I" that numbers a first part
+const excerpt=x=>x.length>220?x.slice(0,220).replace(/\s+\S*$/,'')+'…':x;
 function drawTales(){
  const l=$('plList');if(!l)return;
  const H=PL.busy||PL.more?[]:houseList(),card=t=>`<button class="plTale" data-tale="${esc(t.id)}">${taleCards(t)}<b>${esc(t.title)}</b>${esc(excerpt(t.body))}<span class="by">${taleBy(t)}</span></button>`;
  l.innerHTML=PL.rows.map(card).join('')
   +(PL.err?`<p class="err">${esc(PL.err)}</p>`:PL.busy?`<p class="think">${T('Trayendo los cuentos…','Bringing the stories…')}</p>`:!PL.rows.length&&!((PL.q||PL.lang)&&H.length)?`<p>${PL.q||PL.lang?T('No hay cuentos con esa búsqueda.','No stories match that search.'):T('Todavía no hay cuentos de las mesas. El primero puede salir de la tuya.','No stories from the tables yet. The first one could come from yours.')}</p>`:PL.more?`<button class="ghost" id="plMore">${T('Ver más cuentos','More stories')}</button>`:'')
-  +(H.length?`<h3 style="margin-top:10px">${T('Cuentos de Yaroka','Stories by Yaroka')}</h3><p class="note" style="margin:-8px 0 0">${T('Escritos antes de las mesas en línea.','Written before the online tables.')}</p>${H.map(card).join('')}`:'');
+  +(H.length?`<h3 style="margin-top:10px">${T('Cuentos de Yaroka','Stories by Yaroka')}</h3><p class="note" style="margin:-8px 0 0">${T('Nacidos jugando, antes de las mesas en línea.','Born playing the game, before the online tables.')}</p>${H.map(card).join('')}`:'');
  document.querySelectorAll('[data-pl]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pl===PL.lang));
 }
 function drawPlen(){
