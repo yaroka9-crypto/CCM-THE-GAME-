@@ -852,9 +852,18 @@ function renderGallery(){
 }
 /* ---------- the plenary: public archive of winning stories (supabase-plenaria.sql) ---------- */
 // PL.view: null = closed, 'list', 'read' or 'form'. PL.key = the caretaker's key, which can remove any story.
+// HOUSE: stories written before the online tables (cuentos.json). They carry no cards or sparks, because none were recorded.
+let HOUSE=null;
+async function loadHouse(){if(HOUSE)return HOUSE;try{const r=await fetch('cuentos.json');HOUSE=r.ok?await r.json():[]}catch(e){return []}return HOUSE}
+function houseList(){ // same search and language filter as the tables; a story in two languages shows once
+ const q=plain(PL.q.trim()),L=(HOUSE||[]).filter(t=>(!PL.lang||t.lang===PL.lang)&&(!q||plain([t.title,t.by,t.when,t.body].join(' ')).includes(q)));
+ return L.filter(t=>t.lang===LANG||!L.some(o=>o.work===t.work&&o.lang===LANG));
+}
+const taleOf=id=>typeof id==='string'?(HOUSE||[]).find(t=>t.id===id):PL.rows.find(t=>t.id===id);
 const PL={view:null,id:null,q:'',lang:'',rows:[],more:false,busy:false,err:'',mine:new Set(),ask:false,key:''};
 try{PL.key=localStorage.getItem('ccm-clave')||''}catch(e){}
 const plain=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const taleId=v=>/^\d+$/.test(v)?+v:v; // tables use numbers, house stories a short name
 const taleLink=id=>location.origin+location.pathname+'?cuento='+id;
 function plenErr(e){console.warn(e);const t=(e&&e.message)||String(e),c=e&&e.code;
  if(c==='PGRST202'||c==='PGRST205'||c==='42P01'||c==='42883')return T('La Plenaria todavía no está abierta. Vuelve pronto.','The Plenary is not open yet. Come back soon.');
@@ -879,6 +888,7 @@ async function loadMine(){ // which stories were sent from this phone (never sig
 }
 let plSeq=0;
 async function loadPlen(more){
+ loadHouse().then(drawTales);
  const n=++plSeq;PL.busy=true;PL.err='';if(!more)PL.rows=[];drawTales();
  try{
   if(!SB())throw {message:T('No cargó Supabase.','Supabase did not load.')};
@@ -890,19 +900,22 @@ async function loadPlen(more){
  PL.busy=false;drawTales();
 }
 async function loadTale(id){
- if(PL.rows.some(t=>t.id===id))return;
+ if(taleOf(id))return;
  PL.busy=true;drawPlen();
- try{const {data,error}=await SB().from('plenaria').select('id,created_at,title,signature,place,lang,cards,sparks,body,retold').eq('id',id).maybeSingle();if(error)throw error;if(data)PL.rows.push(data)}
+ if(typeof id==='string')await loadHouse();
+ else try{const {data,error}=await SB().from('plenaria').select('id,created_at,title,signature,place,lang,cards,sparks,body,retold').eq('id',id).maybeSingle();if(error)throw error;if(data)PL.rows.push(data)}
  catch(e){PL.err=plenErr(e)}
  PL.busy=false;if(PL.view==='read')drawPlen();
 }
 const taleCard=(c,l)=>l==='en'?(EN[c]||c):c;
-const taleCards=t=>`<div class="plCards">${t.cards.map(c=>{const art=artOf(c);return `<span>${art?`<img src="${esc(art)}" alt="">`:''}${esc(taleCard(c,t.lang))}</span>`}).join('')}</div>`;
-const taleBy=t=>esc([(t.signature||T('Anónimo','Anonymous'))+(t.retold?T(' (recontado en la mesa)',' (retold at the table)'):''),t.place,new Date(t.created_at).toLocaleDateString(LANG==='en'?'en-US':'es-CO',{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · '));
+const taleCards=t=>!t.cards?'':`<div class="plCards">${t.cards.map(c=>{const art=artOf(c);return `<span>${art?`<img src="${esc(art)}" alt="">`:''}${esc(taleCard(c,t.lang))}</span>`}).join('')}</div>`;
+const taleBy=t=>t.work?esc(t.by+' · '+t.when):esc([(t.signature||T('Anónimo','Anonymous'))+(t.retold?T(' (recontado en la mesa)',' (retold at the table)'):''),t.place,new Date(t.created_at).toLocaleDateString(LANG==='en'?'en-US':'es-CO',{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · '));
 function drawTales(){
  const l=$('plList');if(!l)return;
- l.innerHTML=PL.rows.map(t=>`<button class="plTale" data-tale="${+t.id}">${taleCards(t)}<b>${esc(t.title)}</b>${esc(t.body.length>220?t.body.slice(0,220).replace(/\s+\S*$/,'')+'…':t.body)}<span class="by">${taleBy(t)}</span></button>`).join('')
-  +(PL.err?`<p class="err">${esc(PL.err)}</p>`:PL.busy?`<p class="think">${T('Trayendo los cuentos…','Bringing the stories…')}</p>`:!PL.rows.length?`<p>${PL.q||PL.lang?T('No hay cuentos con esa búsqueda.','No stories match that search.'):T('Todavía no hay cuentos. El primero puede salir de tu mesa.','No stories yet. The first one could come from your table.')}</p>`:PL.more?`<button class="ghost" id="plMore">${T('Ver más cuentos','More stories')}</button>`:'');
+ const H=PL.busy||PL.more?[]:houseList(),card=t=>`<button class="plTale" data-tale="${esc(t.id)}">${taleCards(t)}<b>${esc(t.title)}</b>${esc(t.body.length>220?t.body.slice(0,220).replace(/\s+\S*$/,'')+'…':t.body)}<span class="by">${taleBy(t)}</span></button>`;
+ l.innerHTML=PL.rows.map(card).join('')
+  +(PL.err?`<p class="err">${esc(PL.err)}</p>`:PL.busy?`<p class="think">${T('Trayendo los cuentos…','Bringing the stories…')}</p>`:!PL.rows.length&&!((PL.q||PL.lang)&&H.length)?`<p>${PL.q||PL.lang?T('No hay cuentos con esa búsqueda.','No stories match that search.'):T('Todavía no hay cuentos de las mesas. El primero puede salir de la tuya.','No stories from the tables yet. The first one could come from yours.')}</p>`:PL.more?`<button class="ghost" id="plMore">${T('Ver más cuentos','More stories')}</button>`:'')
+  +(H.length?`<h3 style="margin-top:10px">${T('Cuentos de Yaroka','Stories by Yaroka')}</h3><p class="note" style="margin:-8px 0 0">${T('Escritos antes de las mesas en línea.','Written before the online tables.')}</p>${H.map(card).join('')}`:'');
  document.querySelectorAll('[data-pl]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pl===PL.lang));
 }
 function drawPlen(){
@@ -916,8 +929,8 @@ function drawPlen(){
   <details style="margin-top:18px"><summary class="note">${T('Cuidar la Plenaria','Look after the Plenary')}</summary>${PL.key?`<p class="note" style="margin:8px 0">${T('Este teléfono puede quitar cualquier cuento. Ábrelo y toca Quitar.','This phone can remove any story. Open it and tap Remove.')}</p><button class="ghost" id="plKeyOff">${T('Olvidar la clave en este teléfono','Forget the key on this phone')}</button>`:`<label for="plKey">${T('Clave de cuidado','Caretaker key')}</label><input id="plKey" type="password" autocomplete="off"><div class="row"><button class="ghost" id="plKeyOk">${T('Entrar','Enter')}</button></div>`}<p class="err" id="plKeyMsg" role="alert"></p></details>`;
   drawTales();
  }else if(PL.view==='read'){
-  const t=PL.rows.find(x=>x.id===PL.id),can=t&&(PL.mine.has(t.id)||PL.key);
-  v.innerHTML=(t?`<h2 style="font-size:clamp(34px,9vw,44px);overflow-wrap:anywhere">${esc(t.title)}</h2><p class="plBy" style="margin:0 0 12px">${taleBy(t)}</p>${taleCards(t)}<div class="chips">${t.sparks.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div><div class="plText" lang="${t.lang==='en'?'en':'es'}">${esc(t.body)}</div>`
+  const t=taleOf(PL.id),can=t&&!t.work&&(PL.mine.has(t.id)||PL.key);
+  v.innerHTML=(t?`<h2 style="font-size:clamp(34px,9vw,44px);overflow-wrap:anywhere">${esc(t.title)}</h2><p class="plBy" style="margin:0 0 12px">${taleBy(t)}</p>${taleCards(t)}${t.sparks?`<div class="chips">${t.sparks.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:''}<div class="plText" lang="${t.lang==='en'?'en':'es'}">${esc(t.body)}</div>`
    :PL.busy?`<p class="think">${T('Buscando el cuento…','Looking for the story…')}</p>`:PL.err?'':`<p>${T('Este cuento ya no está en la Plenaria.','This story is no longer in the Plenary.')}</p>`)
   +(PL.err?`<p class="err" role="alert">${esc(PL.err)}</p>`:'')
   +(t&&PL.ask?`<div class="plAsk"><b>${T('¿Quitar este cuento de la Plenaria?','Remove this story from the Plenary?')}</b><div class="row"><button id="plRmYes">${T('Sí, quitarlo','Yes, remove it')}</button><button class="ghost" id="plRmNo">${T('Dejarlo','Keep it')}</button></div></div>`:'')
@@ -962,8 +975,8 @@ async function sendTale(b){
  }catch(e){b.disabled=false;msg(plenErr(e))}
 }
 async function plenClick(t){
- const id=t.id,share=()=>{const x=PL.rows.find(r=>r.id===PL.id);return `👉 ${x.title}\n${taleLink(x.id)}`};
- if(t.dataset.tale)openPlen('read',+t.dataset.tale);
+ const id=t.id,share=()=>{const x=taleOf(PL.id);return `👉 ${x.title}\n${taleLink(x.id)}`};
+ if(t.dataset.tale)openPlen('read',taleId(t.dataset.tale));
  else if(t.dataset.pl!=null){PL.lang=t.dataset.pl;loadPlen()}
  else if(id==='plMore')loadPlen(true);
  else if(id==='plBack')openPlen('list');
@@ -1135,7 +1148,7 @@ loadArt();G=load();
 if(G&&G.phase==='vote'&&G.players.some((p,i)=>!p.human&&!G.votes[i]))setTimeout(claudeVotes,0);
 if(urlRoom())G=null;
 if(!G&&new URLSearchParams(location.search).get('jugar')==='amigos')menu='friends'; // link from the Claude copy of the game
-{const u=new URLSearchParams(location.search),c=+u.get('cuento');if(c)openPlen('read',c);else if(u.has('plenaria'))openPlen('list');else render()}
+{const u=new URLSearchParams(location.search),c=taleId(u.get('cuento')||'');if(c)openPlen('read',c);else if(u.has('plenaria'))openPlen('list');else render()}
 (async()=>{ // back to your online table (from the WhatsApp link or after closing the page)
  if(PL.view)return;const urlSala=new URLSearchParams(location.search).get('sala');let want=urlSala;let stored=null;try{stored=localStorage.getItem('ccm-room')}catch(e){}
  want=(want||stored||'').toUpperCase();
