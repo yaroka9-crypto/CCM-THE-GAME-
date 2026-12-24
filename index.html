@@ -123,9 +123,9 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 @keyframes spin{from{transform:rotateY(0)}to{transform:rotateY(1440deg)}}
 .vote{display:grid;gap:10px}
 .vote label{margin:0;font-weight:400;display:flex;gap:10px;align-items:flex-start;background:#fff;border:3px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
-.vote input{width:auto;margin-top:4px;accent-color:var(--red)}
+.vote input{flex:none;width:20px;height:20px;min-height:0;margin:2px 0 0;accent-color:var(--red)}
 .vote .t{font:400 19px/1.1 var(--hand);display:block}
-.vote .s{font-size:14px;max-height:9em;overflow:auto;white-space:pre-wrap;display:block}
+.vote .s{font-size:15px;white-space:pre-wrap;display:block;margin-top:4px}
 .winner{background:var(--yellow);border:3px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;font:400 22px/1.1 var(--hand)}
 .think{color:#6b6157;font-style:italic}
 /* workshop */
@@ -201,12 +201,17 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .who{list-style:none;padding:0;margin:8px 0}.who li{display:flex;gap:8px;align-items:center;padding:4px 0}
 .dot{width:12px;height:12px;border-radius:50%;background:#9e9e9e;border:2px solid var(--line);flex:none}.dot.on{background:#43a047}
 .seatT.off{opacity:.55}
+#netMsg{position:fixed;left:12px;right:12px;bottom:12px;z-index:7;max-width:640px;margin:0 auto;background:#ffe3da;color:#b3170f;border:3px solid var(--line);border-radius:14px;padding:12px 14px;font-weight:800}
+#action .errLine{color:#b3170f;font-weight:800;margin:8px 0 0}#action .errLine:empty{display:none}
+.vote label:has(:checked){background:var(--yellow)}
+.tally{list-style:none;padding:0;margin:8px 0}.tally li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;background:#fff;border:3px solid var(--line);border-radius:12px;padding:8px 12px;margin:8px 0;overflow-wrap:anywhere}
+.tally li.top{background:var(--yellow)}.tally b{font:400 20px/1.1 var(--hand)}.tally .n{font-weight:800}.tally .w{grid-column:1/-1;font-size:14px}
 .err{color:var(--yellow);font-weight:800}
 </style>
 </head>
 <body>
 <header>
-  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.4 · elige cómo jugar</p></div></div>
+  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.5 · elige cómo jugar</p></div></div>
   <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
 </header>
 <main>
@@ -269,12 +274,22 @@ async function act(fn){
   if(fn(g)===false){render();return false}
   const {data,error}=await SB().from('rooms').update({state:g,version:VER+1,updated_at:new Date().toISOString()}).eq('code',ONLINE.code).eq('version',VER).select('version');
   if(error){netErr(error);return false}
-  if(data&&data.length){G=g;VER=data[0].version;render();return true}
+  if(data&&data.length){netClear();G=g;VER=data[0].version;render();return true}
   await pull();
  }
  netErr({message:T('Otro jugador estaba cambiando la mesa al mismo tiempo. Intenta de nuevo.','Another player was changing the table at the same time. Try again.')});return false;
 }
-function netErr(e){console.warn(e);const m=$('msg')||$('netMsg');let t=(e&&e.message)||String(e);if((e&&e.name==='AbortError')||/abort|timeout|failed to fetch|networkerror|load failed/i.test(t))t=T('No hubo respuesta del servidor de las salas. Revisa tu conexión e intenta otra vez.','The room server did not answer. Check your connection and try again.')+' ('+t+')';if(m){m.textContent=(/anonymous/i.test(t)?T('Falta activar el inicio de sesión anónimo en Supabase. ','Anonymous sign-in is not enabled in Supabase. '):'')+T('Error: ','Error: ')+t;m.classList.add('err');m.scrollIntoView({block:'nearest'})}}
+function netErr(e){console.warn(e);const m=$('msg')||netBox();let t=(e&&e.message)||String(e);if((e&&e.name==='AbortError')||/abort|timeout|failed to fetch|networkerror|load failed/i.test(t))t=T('No hubo respuesta del servidor de las salas. Revisa tu conexión e intenta otra vez.','The room server did not answer. Check your connection and try again.')+' ('+t+')';if(m){m.textContent=(/anonymous/i.test(t)?T('Falta activar el inicio de sesión anónimo en Supabase. ','Anonymous sign-in is not enabled in Supabase. '):'')+T('Error: ','Error: ')+t;m.classList.add('err');m.scrollIntoView({block:'nearest'})}}
+
+// During the rounds there is no message line on screen, so network trouble shows in a strip at the bottom.
+function netBox(){let b=$('netMsg');if(!b){b=document.createElement('p');b.id='netMsg';b.setAttribute('role','alert');document.body.appendChild(b)}return b}
+function netClear(){const b=$('netMsg');if(b)b.remove()}
+/* What you are writing is kept on this phone until you pass the turn, so a power cut or a closed page loses nothing. */
+const DRAFT='ccm-draft',DRAFT_IDS=['syn','txt','rtxt','ttl'];
+const draftKey=()=>ONLINE&&G?[ONLINE.code,G.gid,G.phase,G.round,G.turn,G.rturn].join('|'):'';
+function saveDraft(){if(!ONLINE||!myTurn())return;const v={};DRAFT_IDS.forEach(id=>{const el=$(id);if(el)v[id]=el.value});try{localStorage.setItem(DRAFT,JSON.stringify({k:draftKey(),v}))}catch(e){}}
+function restoreDraft(){if(!ONLINE||!myTurn())return;let d=null;try{d=JSON.parse(localStorage.getItem(DRAFT)||'null')}catch(e){}if(!d||d.k!==draftKey())return;for(const id in d.v){const el=$(id);if(el&&!el.value)el.value=d.v[id]}}
+function dropDraft(){try{localStorage.removeItem(DRAFT)}catch(e){}}
 
 function drawSteps(){
  const cur=PHASES.findIndex(p=>p[0]===phaseId());
@@ -328,8 +343,8 @@ function drawTable(){
  drawBoard();drawHands();
  if(!G||G.phase==='setup'||G.phase==='lobby'){$('table').innerHTML=rulesHTML();return}
  $('table').innerHTML=G.players.map((p,i)=>{
-  const ret=p.retell?`<p class="note" style="margin:8px 0 4px">${T('Recuenta el cuento de','Retells the story of')} ${esc(G.players[p.retellOf].name)}:</p><div class="story"><p style="white-space:pre-wrap">${esc(p.retell)}</p></div>`:'';
-  const body=p.parts.length?`<div class="story">${storyHTML(p)}</div>`:`<p class="note">${T('Su cuento aparecerá aquí.','Their story will appear here.')}</p>`;
+  const ret=p.retell?`<p class="note" style="margin:8px 0 4px">${T('Recuenta el cuento de','Retells the story of')} ${esc(G.players[p.retellOf].name)}:</p><div class="story">${p.retitle?`<p><b>${esc(p.retitle)}</b></p>`:''}<p style="white-space:pre-wrap">${esc(p.retell)}</p></div>`:'';
+  const body=p.parts.length?`<div class="story">${p.title?`<p><b>${esc(p.title)}</b></p>`:''}${storyHTML(p)}</div>`:`<p class="note">${T('Su cuento aparecerá aquí.','Their story will appear here.')}</p>`;
   return `<div class="tale" id="tale${i}"><div class="head"><span class="tok" style="--c:${SEATC[i%5]}">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><h3>${esc(p.name)}</h3></div>${body}${ret}</div>`}).join('');
 }
 function rulesHTML(){
@@ -340,6 +355,7 @@ function rulesHTML(){
  <li><b>Round 2.</b> Give a synopsis of your story and jump to your second card.</li>
  <li><b>Round 3.</b> Synopsis of the first two, and with your third card you conclude.</li>
  <li><b>Heads or tails.</b> Heads, stories pass to the right; tails, to the left. You receive your neighbour's cards (in order) and sparks and retell their story, which is now yours: change the ending, the colour, anything.</li>
+ <li><b>Name it.</b> When you finish a story, give it a name. That is how it appears in the vote.</li>
  <li><b>Vote.</b> Each table produces twice as many stories as players. Choose the best one, and whoever told it can send it to the Plenary, where anyone can read it. Chance settles a tie.</li></ol></div>`;
  return `<div class="tale rules" style="grid-column:1/-1"><h2>Cómo se juega</h2><ol>
  <li><b>Cartas.</b> Cada jugador recibe tres cartas de función. Puede cambiar una, dos o tres, una sola vez. Después quedan boca arriba para todos.</li>
@@ -348,6 +364,7 @@ function rulesHTML(){
  <li><b>Ronda 2.</b> Sinopsis de tu cuento y saltas a la segunda carta.</li>
  <li><b>Ronda 3.</b> Sinopsis de las dos primeras y, con la tercera carta, concluyes.</li>
  <li><b>Cara o sello.</b> Cara, los cuentos pasan a la derecha; sello, a la izquierda. Recibes las cartas (en su orden) y las chispas de tu vecino y recuentas su cuento, que ahora es tuyo: puedes cambiar el final, el color, lo que quieras.</li>
+ <li><b>Ponle nombre.</b> Cuando termines un cuento, ponle nombre. Así aparece en la votación.</li>
  <li><b>Votación.</b> De cada mesa salen el doble de cuentos que jugadores. Se escoge el mejor, y quien lo contó puede enviarlo a la Plenaria, donde cualquiera puede leerlo. Si hay empate, decide la suerte.</li></ol></div>`;
 }
 
@@ -379,7 +396,7 @@ async function pull(){
  if(error){netErr(error);return false}
  if(!data)return false;
  if(data.version>=VER){G=data.state;VER=data.version}
- return true;
+ netClear();return true;
 }
 function refresh(){render();runHooks()}
 function runHooks(){ // the host's phone plays the Claude voices, if there are any
@@ -568,7 +585,7 @@ function render(){
  if(key===lastKey){document.querySelectorAll('#action textarea[id],#action input[id]:not([type=radio])').forEach(el=>{keep[el.id]=el.value});
   const r=document.querySelector('#action input[name=v]:checked');if(r)radio=r.value;
   if(ae&&ae.id&&$('action').contains(ae)){foc={id:ae.id};try{foc.s=ae.selectionStart;foc.e=ae.selectionEnd}catch(_){}}}
- renderScreen();lastKey=key;
+ renderScreen();if(key!==lastKey)restoreDraft();lastKey=key;
  for(const id in keep){const el=$(id);if(el&&el.value!==keep[id])el.value=keep[id]}
  if(radio){const r=document.querySelector(`#action input[name=v][value="${radio}"]`);if(r)r.checked=true}
  if(foc){const el=$(foc.id);if(el){el.focus({preventScroll:true});try{if(foc.s!=null)el.setSelectionRange(foc.s,foc.e)}catch(_){}}}
@@ -576,7 +593,7 @@ function render(){
 function renderScreen(){
  const away=showGal||!!PL.view;
  $('galView').classList.toggle('hide',!showGal);$('plenView').classList.toggle('hide',!PL.view);$('gameView').classList.toggle('hide',away);$('table').classList.toggle('hide',away);$('steps').classList.toggle('hide',away);
- $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.4 · elige cómo jugar','Prototype v2.4 · choose how to play');document.documentElement.lang=LANG;
+ $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.5 · elige cómo jugar','Prototype v2.5 · choose how to play');document.documentElement.lang=LANG;
  if(PL.view)return; // the plenary draws itself (drawPlen), so a change at the table never erases what you are writing
  if(showGal){renderGallery();return}
  drawSteps();drawTable();
@@ -707,7 +724,7 @@ function renderRound(a){
   <div class="cards big"><div></div>${cardHTML(p.cards[r],{label:T(`${r+1}ª carta`,`Card ${r+1}`),draw:true})}<div></div></div>
   <p>${T('Chispas','Sparks')}: ${p.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
   ${r>0?`<label for="syn">${T('Sinopsis','Synopsis')}</label><textarea id="syn" style="min-height:80px" placeholder="${T('Hasta ahora…','So far…')}"></textarea>`:''}
-  <label for="txt">${r===0?T('Tu cuento','Your story'):T('Y entonces…','And then…')}</label><textarea id="txt" placeholder="${r===0?T('Había una vez…','Once upon a time…'):''}"></textarea>
+  <label for="txt">${r===0?T('Tu cuento','Your story'):T('Y entonces…','And then…')}</label><textarea id="txt" placeholder="${r===0?T('Había una vez…','Once upon a time…'):''}"></textarea>${r===2?titleField():''}
   <div class="row"><button id="sendTurn">${T('Paso el turno','Pass the turn')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
  }else{
   a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${esc(p.name)}</h2><p class="note">${T('Su carta','Their card')}: <b>${esc(c)}</b></p><p class="think" id="thinkMsg">${T('Está contando…','Telling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está escribiendo en su teléfono. Su cuento aparecerá abajo cuando pase el turno.`,`${esc(p.name)} is writing on their phone. Their story will appear below when they pass the turn.`)}</p>`:''}<div id="manual"></div>`;
@@ -726,28 +743,35 @@ async function step(){
  const prompt=`Juegas "Creando Cuentos Maravillosos", un juego de cuentos en ronda. Eres ${p.name}. Cada jugador cuenta su propio cuento en tres turnos, guiado por tres cartas de función (en orden: ${p.cards.map(cardName).join(', ')}) y dos chispas: ${p.chispas.join(' y ')}. ${styleTxt()}
 ${sofar?'Tu cuento hasta ahora:\n'+sofar+'\n':''}
 Ronda ${r+1} de 3. ${task}
-Responde solo con JSON: {"synopsis":"...","text":"..."}`;
+${r===2?'Ponle también un nombre al cuento terminado, corto y con imagen. ':''}Responde solo con JSON: {"synopsis":"...","text":"..."${r===2?',"title":"..."':''}}`;
  const tn=G.turn;
  try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};
-  busy=false;commit(r===0?'':String(o.synopsis||'').trim(),t,r,tn);
- }catch(e){busy=false;manual(T(`Escribe tú el turno de ${p.name} (carta: ${c})`,`Write ${p.name}'s turn yourself (card: ${c})`),(txt)=>commit('',txt,r,tn),e)}
+  busy=false;commit(r===0?'':String(o.synopsis||'').trim(),t,r,tn,o.title);
+ }catch(e){busy=false;manual(T(`Escribe tú el turno de ${p.name} (carta: ${c})`,`Write ${p.name}'s turn yourself (card: ${c})`),(txt,ttl)=>commit('',txt,r,tn,ttl),e,r===2)}
 }
 let mDraft={k:'',v:''};
-function manual(label,done,e){
+function manual(label,done,e,named){
  const m=$('manual');if(!m)return;
  if($('thinkMsg'))$('thinkMsg').textContent=T('Claude no pudo jugar este turno','Claude could not play this turn')+`${e&&e.code?' ('+e.code+')':''}.`;
- m.innerHTML=`<label for="mtxt">${esc(label)}</label><textarea id="mtxt">${mDraft.k===screenKey()?esc(mDraft.v):''}</textarea><div class="row"><button id="mgo">${T('Listo','Done')}</button><button class="ghost" id="mretry">${T('Reintentar con Claude','Retry with Claude')}</button></div>`;
- $('mgo').onclick=()=>{const t=$('mtxt').value.trim();if(t)done(t)};
+ m.innerHTML=`<label for="mtxt">${esc(label)}</label><textarea id="mtxt">${mDraft.k===screenKey()?esc(mDraft.v):''}</textarea>${named?titleField():''}<div class="row"><button id="mgo">${T('Listo','Done')}</button><button class="ghost" id="mretry">${T('Reintentar con Claude','Retry with Claude')}</button></div>`;
+ $('mgo').onclick=()=>{const t=$('mtxt').value.trim();if(!t)return;const ttl=named?askTitle():'';if(ttl!==null)done(t,ttl)};
  $('mretry').onclick=()=>{m.innerHTML='';if($('thinkMsg'))$('thinkMsg').textContent=T('Está contando…','Telling…');G.phase==='retell'?retellStep():step()};
 }
-async function commit(syn,text,r,tn){
+// The teller names the story when it is finished: at the end of round 3, and again after retelling.
+const titleField=()=>`<label for="ttl">${T('Ponle nombre a tu cuento','Give your story a name')}</label><input id="ttl" maxlength="80" autocomplete="off"><p class="errLine" id="ttlMsg" role="alert"></p>`;
+function askTitle(){ // the name written, or null after asking for it
+ const v=$('ttl').value.trim();if(v)return v;
+ $('ttlMsg').textContent=T('Falta el nombre del cuento.','Your story needs a name.');$('ttl').focus();return null;
+}
+async function commit(syn,text,r,tn,title){
  if(r==null){r=G.round;tn=G.turn}
  const ok=await act(g=>{
   if(g.phase!=='round'||g.round!==r||g.turn!==tn)return false; // that turn was already played
-  g.players[g.order[tn]].parts.push({syn,text});
+  const q=g.players[g.order[tn]];q.parts.push({syn,text});if(r===2)q.title=String(title||'').trim().slice(0,80);
   g.turn++;if(g.turn>=g.players.length){g.turn=0;g.round++}
   if(g.round>=3){g.phase='coin'}
  });
+ if(ok)dropDraft();
  if(ok&&G.phase==='round'&&!G.paused)step();
  return ok;
 }
@@ -774,7 +798,7 @@ function renderRetell(a){
   <div class="cards">${src.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`)})).join('')}</div>
   <p>${T('Chispas','Sparks')}: ${src.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
   <details><summary class="note">${T('Releer el cuento original','Reread the original story')}</summary><div class="story" style="margin-top:6px"><p style="white-space:pre-wrap">${esc(full)}</p></div></details>
-  <label for="rtxt">${T('Tu versión','Your version')}</label><textarea id="rtxt" style="min-height:200px" placeholder="${T('Había una vez…','Once upon a time…')}"></textarea>
+  <label for="rtxt">${T('Tu versión','Your version')}</label><textarea id="rtxt" style="min-height:200px" placeholder="${T('Había una vez…','Once upon a time…')}"></textarea>${titleField()}
   <div class="row"><button id="sendRetell">${T('Listo','Done')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
  }else{
   a.innerHTML=`<h2>${esc(p.name)} ${T('recuenta el cuento de','retells the story of')} ${esc(src.name)}</h2><p class="think" id="thinkMsg">${T('Está recontando…','Retelling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está escribiendo en su teléfono.`,`${esc(p.name)} is writing on their phone.`)}</p>`:''}<div id="manual"></div>`;
@@ -788,25 +812,28 @@ async function retellStep(){
 
 ${src.parts.map(x=>x.text).join('\n\n')}
 
-Ahora recuéntalo como tuyo: mismas funciones en el mismo orden y mismas chispas, pero con tu voz. Puedes cambiar el final, el color, los detalles, lo que quieras. Que se reconozca el cuento pero que sea otro. ${styleTxt()} Entre 8 y 14 frases, de corrido, sin sinopsis. Responde solo con JSON: {"text":"..."}`;
+Ahora recuéntalo como tuyo: mismas funciones en el mismo orden y mismas chispas, pero con tu voz. Puedes cambiar el final, el color, los detalles, lo que quieras. Que se reconozca el cuento pero que sea otro. ${styleTxt()} Entre 8 y 14 frases, de corrido, sin sinopsis. Ponle un nombre nuevo, corto y con imagen. Responde solo con JSON: {"text":"...","title":"..."}`;
  const rt=G.rturn;
- try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};busy=false;commitRetell(t,rt)}
- catch(e){busy=false;manual(T(`Escribe tú la versión de ${p.name}`,`Write ${p.name}'s version yourself`),t=>commitRetell(t,rt),e)}
+ try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};busy=false;commitRetell(t,rt,o.title)}
+ catch(e){busy=false;manual(T(`Escribe tú la versión de ${p.name}`,`Write ${p.name}'s version yourself`),(t,ttl)=>commitRetell(t,rt,ttl),e,true)}
 }
-async function commitRetell(t,rt){
+async function commitRetell(t,rt,title){
  if(rt==null)rt=G.rturn;
  const ok=await act(g=>{
   if(g.phase!=='retell'||g.rturn!==rt)return false;
-  g.players[g.order[rt]].retell=t;g.rturn++;
+  const q=g.players[g.order[rt]];q.retell=t;q.retitle=String(title||'').trim().slice(0,80);g.rturn++;
   if(g.rturn>=g.players.length){g.phase='vote'}
  });
- if(!ok||G.paused)return;if(G.phase==='retell')retellStep();else if(G.phase==='vote')claudeVotes();
+ if(ok)dropDraft();
+ if(!ok||G.paused)return ok;if(G.phase==='retell')retellStep();else if(G.phase==='vote')claudeVotes();
+ return ok;
 }
 function stories(){
  const out=[];
  G.players.forEach((p,i)=>{
-  out.push({id:'o'+i,author:i,title:T(`El cuento de ${p.name}`,`${p.name}'s story`),text:p.parts.map(x=>x.text).join('\n\n')});
-  out.push({id:'r'+i,author:i,title:T(`${p.name} recuenta el cuento de ${G.players[p.retellOf].name}`,`${p.name} retells ${G.players[p.retellOf].name}'s story`),text:p.retell});
+  const by=T(`El cuento de ${p.name}`,`${p.name}'s story`),rby=T(`${p.name} recuenta el cuento de ${G.players[p.retellOf].name}`,`${p.name} retells ${G.players[p.retellOf].name}'s story`);
+  out.push({id:'o'+i,author:i,name:p.title||'',title:p.title||by,by:p.title?by:'',text:p.parts.map(x=>x.text).join('\n\n')});
+  out.push({id:'r'+i,author:i,name:p.retitle||'',title:p.retitle||rby,by:p.retitle?rby:'',text:p.retell});
  });
  return out;
 }
@@ -834,14 +861,14 @@ function renderVote(a){
  const S=stories(),me=human();
  const cv=G.players.map((p,i)=>G.votes[i]&&!p.human?`<li>${esc(p.name)} ${T('vota por','votes for')} <b>${esc(S.find(s=>s.id===G.votes[i].id).title)}</b>. ${esc(G.votes[i].why)}</li>`:'').join('');
  a.innerHTML=`<h2>${T('¿Cuál es el mejor cuento?','Which is the best story?')}</h2><p class="note">${T(`De esta mesa salieron ${S.length} cuentos. Escoge el que va a la plenaria (no los tuyos).`,`This table produced ${S.length} stories. Choose the one that goes to the plenary (not your own).`)}</p>
- <div class="vote">${S.filter(s=>s.author!==me).map(s=>`<label><input type="radio" name="v" value="${s.id}"><span><span class="t">${esc(s.title)}</span><span class="s">${esc(s.text)}</span></span></label>`).join('')}</div>
- <div class="row">${G.votes[me]?`<span class="note">${T('Tu voto está listo. Esperando a','Your vote is in. Waiting for')} ${G.players.filter((p,i)=>!G.votes[i]).map(p=>esc(p.name)).join(', ')}…</span>`:`<button id="castVote">${T('Votar','Vote')}</button>`}</div><ul class="note">${cv}</ul>`;
+ <div class="vote">${S.filter(s=>s.author!==me).map(s=>`<label><input type="radio" name="v" value="${s.id}"><span><span class="t">${esc(s.title)}</span>${s.by?`<span class="note">${esc(s.by)}</span>`:''}<span class="s">${esc(s.text)}</span></span></label>`).join('')}</div>
+ <div class="row">${G.votes[me]?`<span class="note">${T('Tu voto está listo. Esperando a','Your vote is in. Waiting for')} ${G.players.filter((p,i)=>!G.votes[i]).map(p=>esc(p.name)).join(', ')}…</span>`:`<button id="castVote">${T('Votar','Vote')}</button>`}</div><p class="errLine" id="voteMsg" role="alert"></p><p class="note">${T(`Ya votaron ${Object.keys(G.votes).length} de ${G.players.length}.`,`${Object.keys(G.votes).length} of ${G.players.length} have voted.`)}</p><ul class="note">${cv}</ul>`;
 }
 function renderEnd(a){
  const S=stories(),t={};Object.values(G.votes).forEach(v=>t[v.id]=(t[v.id]||0)+1);
  const max=Math.max(...Object.values(t));const win=G.winner?S.filter(s=>s.id===G.winner):S.filter(s=>t[s.id]===max);
- a.innerHTML=`<h2>${T('A la plenaria','To the plenary')}</h2>${G.tied?`<p class="note">${T('Hubo empate, y la suerte escogió este cuento.','It was a tie, and chance picked this story.')}</p>`:''}${win.map(w=>`<div class="winner"><b>${esc(w.title)}</b> · ${max} ${T('voto','vote')}${max>1?'s':''}</div><div class="story" style="max-height:none"><p style="white-space:pre-wrap">${esc(w.text)}</p></div>`).join('')}${plenInvite(win[0])}
- <h3 style="margin-top:14px">${T('Votos','Votes')}</h3><ul class="note">${G.players.map((p,i)=>G.votes[i]?`<li>${esc(p.name)}: ${esc(S.find(s=>s.id===G.votes[i].id).title)}${G.votes[i].why?' · '+esc(G.votes[i].why):''}</li>`:'').join('')}</ul>
+ a.innerHTML=`<h2>${T('A la plenaria','To the plenary')}</h2>${G.tied?`<p class="note">${T('Hubo empate, y la suerte escogió este cuento.','It was a tie, and chance picked this story.')}</p>`:''}${win.map(w=>`<div class="winner"><b>${esc(w.title)}</b>${w.by?` · ${esc(w.by)}`:''} · ${max} ${T('voto','vote')}${max>1?'s':''}</div><div class="story" style="max-height:none"><p style="white-space:pre-wrap">${esc(w.text)}</p></div>`).join('')}${plenInvite(win[0])}
+ <h3 style="margin-top:14px">${T('La suma de los votos','The vote count')}</h3><ul class="tally">${S.slice().sort((x,y)=>(y.id===G.winner)-(x.id===G.winner)||(t[y.id]||0)-(t[x.id]||0)).map(s=>{const n=t[s.id]||0,who=G.players.map((p,i)=>G.votes[i]&&G.votes[i].id===s.id?p.name+(G.votes[i].why?': '+G.votes[i].why:''):'').filter(Boolean);return `<li class="${s.id===G.winner?'top':''}"><b>${esc(s.title)}</b><span class="n">${n} ${n===1?T('voto','vote'):T('votos','votes')}</span>${s.by?`<span class="w">${esc(s.by)}</span>`:''}${who.length?`<span class="w">${T('Votó','Voted by')}: ${esc(who.join(' · '))}</span>`:''}</li>`}).join('')}</ul>
  <div class="row"><button id="copyAll">${T('Copiar todos los cuentos','Copy all the stories')}</button>${!ONLINE||isHost()?`<button class="ghost" id="again">${T('Otra partida','Another game')}</button>`:`<span class="note">${T('Quien abrió la sala puede empezar otra partida.','Whoever opened the room can start another game.')}</span>`}</div>`;
 }
 
@@ -949,7 +976,7 @@ function drawPlen(){
   const w=stories().find(s=>s.id===G.winner);if(!w){closePlen();return}
   const p=G.players[w.author],old={};v.querySelectorAll('#plForm input').forEach(i=>old[i.id]=i.type==='text'?i.value:i.checked);
   v.innerHTML=`<div id="plForm"><h2>${T('Enviar a la Plenaria','Send to the Plenary')}</h2><p class="note">${T('Cualquier persona podrá leerlo. Sale apenas lo envíes.','Anyone will be able to read it. It appears as soon as you send it.')}</p>
-  <label for="plTitle">${T('Ponle título al cuento','Give the story a title')}</label><input type="text" id="plTitle" maxlength="80" autocomplete="off">
+  <label for="plTitle">${T('Nombre del cuento','Name of the story')}</label><input type="text" id="plTitle" maxlength="80" value="${esc(w.name)}" autocomplete="off">
   <label id="plSignL">${T('¿Cómo quieres firmar?','How do you want to sign?')}</label><div role="radiogroup" aria-labelledby="plSignL">
   <label class="pickRow"><input type="radio" name="plSign" id="plS1" checked>${T('Con un nombre o un apodo','With a name or a nickname')}</label><label class="pickRow"><input type="radio" name="plSign" id="plS2">${T('Anónimo','Anonymous')}</label></div>
   <div id="plWhoBox"><label for="plWho" id="plWhoL"></label><input type="text" id="plWho" maxlength="40" value="${esc(p.name)}" autocomplete="off"></div>
@@ -970,7 +997,7 @@ function plenFormState(){
 async function sendTale(b){
  const msg=(t,id)=>{$('plMsg').textContent=t;if(id)$(id).focus()};
  const title=$('plTitle').value.trim(),anon=$('plS2').checked,who=$('plWho').value.trim(),minor=$('plMinor').checked;
- if(!title)return msg(T('Falta el título del cuento.','The story needs a title.'),'plTitle');
+ if(!title)return msg(T('Falta el nombre del cuento.','The story needs a name.'),'plTitle');
  if(!anon&&!who)return msg(T('Falta el nombre o el apodo.','Add a name or a nickname.'),'plWho');
  if(minor&&!$('plAdult').checked)return msg(T('Falta el permiso de un adulto.','An adult needs to say yes.'),'plAdult');
  const w=stories().find(s=>s.id===G.winner);if(!w)return msg(plenErr({message:'ccm_sin_ganador'}));
@@ -1123,17 +1150,17 @@ document.addEventListener('click',e=>{
  else if(t.dataset.k!=null&&G&&G.phase==='cards'){const k=+t.dataset.k;marked.has(k)?marked.delete(k):marked.add(k);render()}
  else if(id==='swapBtn')doSwap();
  else if(id==='toRound')startRounds();
- else if(id==='sendTurn'){const txt=$('txt').value.trim();if(!txt)return;stopMic();t.disabled=true;commit($('syn')?$('syn').value.trim():'',txt).then(ok=>{if(!ok)t.disabled=false})}
+ else if(id==='sendTurn'){const txt=$('txt').value.trim();if(!txt)return;const ttl=$('ttl')?askTitle():'';if(ttl===null)return;stopMic();t.disabled=true;commit($('syn')?$('syn').value.trim():'',txt,null,null,ttl).then(ok=>{if(!ok)t.disabled=false})}
  else if(id==='flip')flip();
  else if(id==='toRetell')startRetell();
- else if(id==='sendRetell'){const v=$('rtxt').value.trim();if(!v)return;stopMic();t.disabled=true;commitRetell(v)}
- else if(id==='castVote'){const r=document.querySelector('input[name=v]:checked');if(!r)return;const me=human(),vid=r.value;act(g=>{if(g.phase!=='vote'||g.votes[me])return false;g.votes[me]={id:vid,why:''};closeVote(g)})}
- else if(id==='copyAll'){const txt=stories().map(s=>s.title+'\n\n'+s.text).join('\n\n———\n\n');navigator.clipboard.writeText(txt).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
+ else if(id==='sendRetell'){const v=$('rtxt').value.trim();if(!v)return;const ttl=askTitle();if(ttl===null)return;stopMic();t.disabled=true;commitRetell(v,null,ttl).then(ok=>{if(!ok)t.disabled=false})}
+ else if(id==='castVote'){const r=document.querySelector('input[name=v]:checked');if(!r){$('voteMsg').textContent=T('Toca primero el cuento que más te gustó.','First tap the story you liked best.');return}const me=human(),vid=r.value;act(g=>{if(g.phase!=='vote'||g.votes[me])return false;g.votes[me]={id:vid,why:''};closeVote(g)})}
+ else if(id==='copyAll'){const txt=stories().map(s=>s.title+(s.by?' ('+s.by+')':'')+'\n\n'+s.text).join('\n\n———\n\n');navigator.clipboard.writeText(txt).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
  else if(t.classList.contains('mic'))toggleMic();
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&(e.target.dataset.k!=null||(e.target.dataset.draw!=null&&e.target.tagName!=='BUTTON'))){e.preventDefault();e.target.click()}});
 document.addEventListener('focusin',e=>{if(e.target.tagName==='TEXTAREA')lastTA=e.target});
-document.addEventListener('input',e=>{if(e.target.id==='mtxt')mDraft={k:screenKey(),v:e.target.value};if(e.target.tagName==='TEXTAREA'&&myTurn())armIdle()});
+document.addEventListener('input',e=>{if(DRAFT_IDS.includes(e.target.id))saveDraft();if(e.target.id==='mtxt')mDraft={k:screenKey(),v:e.target.value};if(e.target.tagName==='TEXTAREA'&&myTurn())armIdle()});
 document.addEventListener('fullscreenchange',()=>render());
 document.addEventListener('change',e=>{if(e.target.id==='lnc'){nClaudeSel=+e.target.value;render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='jcode'){e.preventDefault();if(!netBusy)joinRoom()}});
@@ -1142,6 +1169,7 @@ document.addEventListener('input',e=>{if(e.target.id==='plQ'){PL.q=e.target.valu
 document.addEventListener('change',e=>{if(e.target.closest('#plForm'))plenFormState()});
 // Phones drop the connection when the screen sleeps: when you come back, reload the table.
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&ONLINE){if(await pull())refresh();if(CHAN&&CHAN.state!=='joined')subscribe()}});
+window.addEventListener('offline',()=>{if(ONLINE)netErr({message:'timeout'})});
 window.addEventListener('online',async()=>{if(ONLINE){subscribe()}});
 document.addEventListener('pointerdown',()=>{if(G){videoAwake();if(!wl)keepAwake()}},{passive:true});
 
