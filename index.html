@@ -89,12 +89,13 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .card::before{content:'';display:block;height:8px;border-radius:4px;background:var(--c,var(--green));margin-bottom:6px}
 .card small{display:block;font:800 11px/1.2 Nunito,sans-serif;color:#7a6f64;margin-bottom:3px}
 .card img{display:block;width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:8px;margin-bottom:6px;background:#fff;border:2px solid var(--line)}
+.card img[src^="cartas/"]{aspect-ratio:1}
 .cards .card:nth-child(1){transform:rotate(-2deg)}.cards .card:nth-child(3){transform:rotate(2deg)}
 .card.back{background:repeating-linear-gradient(45deg,var(--red) 0 8px,#c21a12 8px 16px);color:transparent}
 .card.played{opacity:.55}
 .card.pick{cursor:pointer}
 .card.marked{outline:4px solid var(--pink);transform:translateY(-6px) rotate(0)!important}
-.big .card{font-size:23px;min-height:120px;padding:12px}
+.big .card{font-size:clamp(15px,4vw,23px);overflow-wrap:break-word;hyphens:auto;min-height:120px;padding:12px}
 .drawBtn{min-height:34px;padding:3px 10px;font-size:13px;margin-top:8px;width:100%;box-shadow:2px 2px 0 var(--line)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{background:var(--pink);color:#fff;font-weight:800;border-radius:999px;padding:2px 12px;font-size:14px;border:2px solid var(--line)}
@@ -245,7 +246,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const KEY='ccm-v1';
-const BUILT={'Prueba':'cartas/prueba.jpg','Lucha':'cartas/lucha.jpg','Disfraz':'cartas/disfraz.jpg','Escudo':'cartas/escudo.jpg','Marca':'cartas/marca.jpg','Combate':'cartas/combate.jpg','Camino a la libertad':'cartas/libertad.jpg','Transgresión':'cartas/transgresion.jpg','Al infinito':'cartas/al-infinito.jpg','Un don o regalo mágico':'cartas/regalo-magico.jpg','Regreso':'cartas/regreso.jpg','Cumplir una promesa':'cartas/cumplir-promesa.jpg','Deseo insensato':'cartas/deseo-insensato.jpg','Amigo de por vida':'cartas/amigo-de-por-vida.jpg','Partida':'cartas/partida.jpg','Socorro':'cartas/socorro.jpg','Engaño':'cartas/engano.jpg','El héroe aparece':'cartas/heroe-aparece.jpg','Unión':'cartas/union.jpg','Alejamiento':'cartas/alejamiento.jpg','Emparejamiento o matrimonio':'cartas/matrimonio.jpg','Descubrimiento':'cartas/descubrimiento.jpg','Reparación':'cartas/reparacion.jpg','Transformación':'cartas/transformacion.jpg','Complicidad':'cartas/complicidad.jpg','Dicha absoluta':'cartas/dicha-absoluta.jpg','Castigo':'cartas/castigo.jpg','Carencia':'cartas/carencia.jpg','Libertad':'cartas/libertad-sola.jpg'};
+const BUILT={'Persecución':'cartas/persecucion.jpg','Auxilio':'cartas/auxilio.jpg','Prueba':'cartas/prueba.jpg','Lucha':'cartas/lucha.jpg','Disfraz':'cartas/disfraz.jpg','Escudo':'cartas/escudo.jpg','Marca':'cartas/marca.jpg','Combate':'cartas/combate.jpg','Camino a la libertad':'cartas/libertad.jpg','Transgresión':'cartas/transgresion.jpg','Al infinito':'cartas/al-infinito.jpg','Un don o regalo mágico':'cartas/regalo-magico.jpg','Regreso':'cartas/regreso.jpg','Cumplir una promesa':'cartas/cumplir-promesa.jpg','Deseo insensato':'cartas/deseo-insensato.jpg','Amigo de por vida':'cartas/amigo-de-por-vida.jpg','Partida':'cartas/partida.jpg','Socorro':'cartas/socorro.jpg','Engaño':'cartas/engano.jpg','El héroe aparece':'cartas/heroe-aparece.jpg','Unión':'cartas/union.jpg','Alejamiento':'cartas/alejamiento.jpg','Emparejamiento o matrimonio':'cartas/matrimonio.jpg','Descubrimiento':'cartas/descubrimiento.jpg','Reparación':'cartas/reparacion.jpg','Transformación':'cartas/transformacion.jpg','Complicidad':'cartas/complicidad.jpg','Dicha absoluta':'cartas/dicha-absoluta.jpg','Castigo':'cartas/castigo.jpg','Carencia':'cartas/carencia.jpg','Libertad':'cartas/libertad-sola.jpg'};
 const artOf=n=>ART[n]||BUILT[n];
 const SOLO_URL='https://claude.ai/artifact/LY25N46FVeP6GSxicPbSvk';
 let ART={},showGal=false,G=null,sample=null,dict=null,busy=false,lastTA=null,marked=new Set(),pick={l:null,n:null};
