@@ -1040,6 +1040,7 @@ function drawPlen(){
   <div id="plWhoBox"><label for="plWho" id="plWhoL"></label><input type="text" id="plWho" maxlength="40" value="${esc(p.name)}" autocomplete="off"></div>
   <div id="plPlaceBox"><label for="plPlace">${T('¿Desde dónde? (si quieres)','Where from? (if you like)')}</label><input type="text" id="plPlace" maxlength="60" placeholder="${T('Ciudad o país','City or country')}" autocomplete="off"></div>
   <label class="pickRow"><input type="checkbox" id="plMinor">${T('Soy menor de edad','I am under 18')}</label>
+  <div id="plAgeBox"><label for="plAge">${T('¿Cuántos años tienes? (si quieres)','How old are you? (if you like)')}</label><input type="text" id="plAge" inputmode="numeric" maxlength="2" autocomplete="off"><p class="note">${T('Tu edad saldrá junto a tu firma.','Your age will show next to your signature.')}</p></div>
   <label class="pickRow" id="plAdultBox"><input type="checkbox" id="plAdult">${T('Un adulto que está conmigo me dio permiso','An adult who is with me said yes')}</label>
   <p class="err" id="plMsg" role="alert"></p>
   <div class="row"><button id="plSend">${T('Publicar el cuento','Publish the story')}</button><button class="ghost" id="plClose">${T('Ahora no','Not now')}</button></div></div>`;
@@ -1049,20 +1050,25 @@ function drawPlen(){
 }
 function plenFormState(){
  const m=$('plMinor').checked;
- $('plWhoBox').classList.toggle('hide',$('plS2').checked);$('plPlaceBox').classList.toggle('hide',m);$('plAdultBox').classList.toggle('hide',!m);
+ $('plWhoBox').classList.toggle('hide',$('plS2').checked);$('plPlaceBox').classList.toggle('hide',m);$('plAdultBox').classList.toggle('hide',!m);$('plAgeBox').classList.toggle('hide',!m);
  $('plWhoL').textContent=m?T('Solo tu primer nombre o un apodo','Only your first name or a nickname'):T('Nombre o apodo','Name or nickname');
+}
+function signAge(who,age){ // the age travels inside the signature (40 characters at most), in the language of the story
+ const en=G.lang==='en',tail=en?`, age ${age}`:`, ${age} ${age===1?'año':'años'}`;
+ return (who||(en?'Anonymous':'Anónimo')).slice(0,40-tail.length)+tail;
 }
 async function sendTale(b){
  const msg=(t,id)=>{$('plMsg').textContent=t;if(id)$(id).focus()};
- const title=$('plTitle').value.trim(),anon=$('plS2').checked,who=$('plWho').value.trim(),minor=$('plMinor').checked;
+ const title=$('plTitle').value.trim(),anon=$('plS2').checked,who=$('plWho').value.trim(),minor=$('plMinor').checked,ageT=minor?$('plAge').value.trim():'',age=+ageT;
  if(!title)return msg(T('Falta el nombre del cuento.','The story needs a name.'),'plTitle');
  if(!anon&&!who)return msg(T('Falta el nombre o el apodo.','Add a name or a nickname.'),'plWho');
+ if(ageT&&!(/^\d+$/.test(ageT)&&age>0&&age<18))return msg(T('Escribe tu edad en números, menor de 18, o déjala en blanco.','Write your age in numbers, under 18, or leave it blank.'),'plAge');
  if(minor&&!$('plAdult').checked)return msg(T('Falta el permiso de un adulto.','An adult needs to say yes.'),'plAdult');
  const w=stories().find(s=>s.id===G.winner);if(!w)return msg(plenErr({message:'ccm_sin_ganador'}));
  const p=G.players[w.author],src=w.id[0]==='r'?G.players[p.retellOf]:p,gid=G.gid;
  b.disabled=true;msg('');
  try{
-  const {data,error}=await SB().rpc('ccm_enviar_cuento',{p_code:ONLINE.code,p_title:title,p_signature:anon?'':who,p_place:minor?'':$('plPlace').value.trim(),p_cards:src.cards.map(c=>DECK[c][0]),p_minor:minor});
+  const {data,error}=await SB().rpc('ccm_enviar_cuento',{p_code:ONLINE.code,p_title:title,p_signature:age?signAge(anon?'':who,age):anon?'':who,p_place:minor?'':$('plPlace').value.trim(),p_cards:src.cards.map(c=>DECK[c][0]),p_minor:minor});
   if(error)throw error;
   const id=+data;PL.mine.add(id);
   await act(g=>{if(g.gid!==gid)return false;g.sent=id}); // the whole table gets the button to read it
