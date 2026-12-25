@@ -202,6 +202,7 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .dot{width:12px;height:12px;border-radius:50%;background:#9e9e9e;border:2px solid var(--line);flex:none}.dot.on{background:#43a047}
 .seatT.off{opacity:.55}
 #action .gone{background:#fff;border:3px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:16px}.gone p{margin:6px 0 0}
+#hereMsg{position:fixed;left:12px;right:12px;bottom:12px;z-index:7;max-width:640px;margin:0 auto;background:var(--yellow);color:var(--line);border:3px solid var(--line);border-radius:14px;padding:14px;font-weight:800;text-align:center}
 #netMsg{position:fixed;left:12px;right:12px;bottom:12px;z-index:7;max-width:640px;margin:0 auto;background:#ffe3da;color:#b3170f;border:3px solid var(--line);border-radius:14px;padding:12px 14px;font-weight:800}
 #action .errLine{color:#b3170f;font-weight:800;margin:8px 0 0}#action .errLine:empty{display:none}
 .vote label:has(:checked){background:var(--yellow)}
@@ -212,7 +213,7 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 </head>
 <body>
 <header>
-  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.6 · elige cómo jugar</p></div></div>
+  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.7 · elige cómo jugar</p></div></div>
   <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
 </header>
 <main>
@@ -289,8 +290,10 @@ function netClear(){const b=$('netMsg');if(b)b.remove()}
 /* What you are writing is kept on this phone until you pass the turn, so a power cut or a closed page loses nothing. */
 const DRAFT='ccm-draft',DRAFT_IDS=['syn','txt','rtxt','ttl'];
 const draftKey=()=>ONLINE&&G?[ONLINE.code,G.gid,G.phase,G.round,G.turn,G.rturn].join('|'):'';
-function saveDraft(){if(!ONLINE||!myTurn())return;const v={};DRAFT_IDS.forEach(id=>{const el=$(id);if(el)v[id]=el.value});try{localStorage.setItem(DRAFT,JSON.stringify({k:draftKey(),v}))}catch(e){}}
-function restoreDraft(){if(!ONLINE||!myTurn())return;let d=null;try{d=JSON.parse(localStorage.getItem(DRAFT)||'null')}catch(e){}if(!d||d.k!==draftKey())return;for(const id in d.v){const el=$(id);if(el&&!el.value)el.value=d.v[id]}}
+const draftPart=()=>[ONLINE.code,G.gid,G.phase].join('|');
+function saveDraft(){if(!ONLINE||!myTurn())return;const v={};DRAFT_IDS.forEach(id=>{const el=$(id);if(el)v[id]=el.value});try{localStorage.setItem(DRAFT,JSON.stringify({k:draftKey(),part:draftPart(),v}))}catch(e){}}
+function restoreDraft(){if(!ONLINE||!myTurn())return;let d=null;try{d=JSON.parse(localStorage.getItem(DRAFT)||'null')}catch(e){}if(!d||d.k!==draftKey()&&d.part!==draftPart())return;const same=d.k===draftKey(); // another turn: the table went on while it was being written
+ for(const id in d.v){if(!same&&id!=='txt')continue;const el=$(id);if(el&&!el.value)el.value=d.v[id]}}
 function dropDraft(){try{localStorage.removeItem(DRAFT)}catch(e){}}
 
 function drawSteps(){
@@ -398,19 +401,61 @@ async function pull(){
  if(error){netErr(error);return false}
  if(!data)return false;
  if(data.version>=VER){G=data.state;VER=data.version}
- netClear();if(human()>=0&&G.players[human()].away)setTimeout(comeBack,0); // back at the table: the game waits for you again
+ netClear();if(human()>=0&&G.players[human()].away===true)setTimeout(comeBack,0); // back at the table: the game waits for you again
  return true;
 }
 function refresh(){
  if(ONLINE&&human()<0&&G.phase!=='lobby'){leaveRoom();menu='friends';render();say(T('La partida empezó sin ti. Pide que abran otra sala.','The game started without you. Ask for a new room.'),'mCreate',true);return}
- if(ONLINE&&human()>=0&&G.players[human()].away)comeBack();
+ if(ONLINE&&human()>=0&&G.players[human()].away===true)comeBack();
  render();runHooks();
 }
 /* ---------- a player who left (power cut, dead battery) ----------
-   Anyone at the table can go on without a player who is offline and holding up the game. p.away = the game does not
-   wait for them. It clears by itself when their phone returns. */
+   Anyone at the table can go on without a player who holds up the game and is offline, or has not touched it for
+   IDLE_MS. p.away = true (offline) or 'idle' (walked away): the game does not
+   wait for them. It clears by itself: when the phone returns, or at the first touch. */
 const GONE_MS=10000; // a phone that only blinked gets this long to return before the button shows
-let goneAt={},goneT=null,skipAsk=null;
+const IDLE_MS=180000; // touching, typing or dictating starts it again; their own phone warns them at two thirds of it
+const TOUCH_MS=20000; // Supabase closes the channel of a phone that reports more than a few times in 30 seconds
+let goneAt={},goneT=null,skipAsk=null,activeAt={},seenAt={},waitAt={},waitKey='',tickT=null,skipSig='',lastAct=Date.now(),lastSent=0;
+const seat=()=>ONLINE&&G?G.players[human()]:null;
+function readPresence(){ // each phone reports its last touch; times are read on this phone's clock
+ const st=CHAN.presenceState(),was=[...HERE].sort().join();HERE=new Set(Object.keys(st));
+ for(const u in st){const at=Math.max(0,...st[u].map(m=>m.v>=2?m.at:0));if(!at)delete activeAt[u];else if(seenAt[u]!==at){seenAt[u]=at;activeAt[u]=Date.now()}}
+ noteGone();if([...HERE].sort().join()!==was)render();else tick(); // no redraw for a mere touch: it would interrupt who is dictating
+}
+const sendActive=()=>{lastSent=Date.now();if(CHAN)Promise.resolve(CHAN.track({uid:UID,at:lastAct,v:2})).catch(()=>{})};
+function onTouch(){
+ lastAct=Date.now();const me=seat();if(!me)return;
+ if(me.away)comeBack();
+ if(lastAct-lastSent>TOUCH_MS)sendActive();
+ if($('hereMsg'))drawHere();
+}
+for(const ev of ['pointerdown','touchmove','keydown','input','wheel'])document.addEventListener(ev,onTouch,{passive:true,capture:true});
+function markWaiting(){ // since when the table has been waiting for each player
+ const k=[ONLINE&&ONLINE.code,G.gid,G.phase,G.round,G.turn,G.rturn].join('|');if(k!==waitKey||G.paused){waitKey=k;waitAt={}}
+ const now=Date.now(),h=G.paused?[]:holding(G).map(i=>G.players[i].uid);
+ for(const u in waitAt)if(!h.includes(u))delete waitAt[u];h.forEach(u=>{waitAt[u]=waitAt[u]||now});
+}
+function skipDue(i){
+ const p=G.players[i],u=p.uid;if(u===UID)return Infinity;
+ if(!HERE.has(u))return goneAt[u]?goneAt[u]+GONE_MS:Infinity;
+ if(u===G.host&&['lobby','end'].includes(G.phase))return Infinity; // inviting friends or reading the result
+ return activeAt[u]&&waitAt[u]?Math.max(activeAt[u],waitAt[u])+IDLE_MS:Infinity;
+}
+const hereDue=()=>waitAt[UID]?Math.max(lastAct,waitAt[UID])+IDLE_MS*2/3:Infinity;
+const sigNow=()=>holding(G).filter(canSkip).map(i=>G.players[i].uid+HERE.has(G.players[i].uid)).join();
+function tick(){ // redraws only when a "go on without" button should appear or go
+ clearTimeout(tickT);if(!ONLINE||!G||human()<0)return;
+ markWaiting();if(!G.paused&&sigNow()!==skipSig){render();return}
+ drawHere();const now=Date.now(),next=[hereDue(),...holding(G).map(skipDue)].filter(t=>t>now&&t<Infinity);
+ if(next.length&&!G.paused)tickT=setTimeout(tick,Math.min(...next)-now+50);
+}
+function drawHere(){ // on the phone of whoever is holding up the table
+ const me=seat(),w=!me||G.paused?'':me.away==='idle'?T('La mesa siguió sin ti. Toca la pantalla para volver.','The table went on without you. Tap the screen to come back.'):Date.now()>=hereDue()?T('¿Sigues ahí? La mesa te espera. Toca la pantalla.','Are you still there? The table is waiting for you. Tap the screen.'):'';
+ let b=$('hereMsg');if(!w){if(b)b.remove();return}
+ if(!b){b=document.createElement('p');b.id='hereMsg';b.setAttribute('role','status');document.body.appendChild(b);chime()}
+ b.textContent=w;
+}
 const gone=p=>!!(p&&p.human&&p.away);
 const told=p=>p.parts.map(x=>x.text).filter(Boolean).join('\n\n');
 function noteGone(){
@@ -423,23 +468,24 @@ function holding(g){ // seats the table is waiting for right now
  const host=all(p=>p.uid===g.host);
  if(g.phase==='lobby')return [...new Set([...host,...all(p=>p.nouns.length<3)])];
  if(g.phase==='chispas')return all((p,i)=>!g.picks[i]);
- if(g.phase==='cards')return all(p=>!p.swapped);
+ if(g.phase==='cards')return all(p=>!p.ready);
  if(g.phase==='round')return all((p,i)=>g.order[g.turn]===i||!g.players[g.order[g.turn]].human&&p.uid===g.host);
  if(g.phase==='retell')return all((p,i)=>g.order[g.rturn]===i||!g.players[g.order[g.rturn]].human&&p.uid===g.host);
  if(g.phase==='vote')return all((p,i)=>!g.votes[i]||p.uid===g.host&&g.players.some((q,k)=>!q.human&&!g.votes[k]));
  return g.phase==='end'?host:[];
 }
-const canSkip=i=>{const p=G.players[i];return p.uid!==UID&&!HERE.has(p.uid)&&goneAt[p.uid]&&Date.now()-goneAt[p.uid]>=GONE_MS};
+const canSkip=i=>skipDue(i)<=Date.now();
 function drawSkip(){
- if(!ONLINE||!G||G.paused||human()<0)return;
+ if(!ONLINE||!G||human()<0){clearTimeout(tickT);const b=$('hereMsg');if(b)b.remove();return}
+ markWaiting();skipSig=G.paused?'':sigNow();tick();if(G.paused)return;
  const l=holding(G).filter(canSkip);if(!l.length){skipAsk=null;return}
- $('action').insertAdjacentHTML('beforeend',l.map(i=>{const p=G.players[i],n=esc(p.name);return `<div class="gone"><b>${T(`${n} perdió la conexión.`,`${n} lost the connection.`)}</b>${skipAsk===p.uid?`<p>${T(`La mesa sigue y no espera a ${n}. Si vuelve, entra otra vez al juego.`,`The table goes on without waiting for ${n}. They can rejoin if they come back.`)}</p><div class="row"><button data-skip="${i}">${T('Sí, seguir','Yes, go on')}</button><button class="ghost" id="skipNo">${T('Esperar','Wait')}</button></div>`:`<div class="row"><button class="ghost" data-skip-ask="${esc(p.uid)}">${T(`Seguir sin ${n}`,`Go on without ${n}`)}</button></div>`}</div>`}).join(''));
+ $('action').insertAdjacentHTML('beforeend',l.map(i=>{const p=G.players[i],n=esc(p.name);return `<div class="gone"><b>${HERE.has(p.uid)?T(`${n} no ha tocado el juego en un rato.`,`${n} has not touched the game for a while.`):T(`${n} perdió la conexión.`,`${n} lost the connection.`)}</b>${skipAsk===p.uid?`<p>${T(`La mesa sigue y no espera a ${n}. Si vuelve, entra otra vez al juego.`,`The table goes on without waiting for ${n}. They can rejoin if they come back.`)}</p><div class="row"><button data-skip="${i}">${T('Sí, seguir','Yes, go on')}</button><button class="ghost" id="skipNo">${T('Esperar','Wait')}</button></div>`:`<div class="row"><button class="ghost" data-skip-ask="${esc(p.uid)}">${T(`Seguir sin ${n}`,`Go on without ${n}`)}</button></div>`}</div>`}).join(''));
 }
 async function skipPlayer(i){
  const uid=G.players[i].uid;skipAsk=null;
  const ok=await act(g=>{
-  const k=g.players.findIndex(p=>p.uid===uid);if(HERE.has(uid)||!holding(g).includes(k))return false;
-  g.players[k].away=true;
+  const k=g.players.findIndex(p=>p.uid===uid);if(!holding(g).includes(k)||skipDue(k)>Date.now())return false;
+  g.players[k].away=HERE.has(uid)?'idle':true;
   if(g.host===uid){const h=g.players.find(p=>p.uid===UID);if(h)g.host=h.uid} // the table needs someone who can start the next game
  });
  if(ok)runHooks();
@@ -451,7 +497,10 @@ function settle(g){ // move past everything the table would wait for from player
  if(g.phase==='chispas')P.forEach((p,i)=>{if(!gone(p)||g.picks[i])return;
   const free=t=>shuffle(g.grid.L.map((_,x)=>x).filter(x=>!t.includes(x)))[0],l=free(g.taken.L),n=free(g.taken.N);
   g.taken.L.push(l);g.taken.N.push(n);g.picks[i]={l,n};p.chispas=[g.grid.L[l],g.grid.Nn[n]]});
- if(g.phase==='cards')P.forEach(p=>{if(gone(p)&&!p.swapped){p.swapped=true;p.swapNote=T('se quedó con sus cartas','kept their cards')}});
+ if(g.phase==='cards'){
+  P.forEach(p=>{if(!gone(p))return;p.ready=true;if(!p.swapped){p.swapped=true;p.swapNote=T('se quedó con sus cartas','kept their cards')}});
+  if(P.every(p=>p.human?p.ready:p.swapped))beginRounds(g);
+ }
  while(g.phase==='round'&&gone(P[g.order[g.turn]])){P[g.order[g.turn]].parts.push({syn:'',text:'',skip:true});passTurn(g)}
  while(g.phase==='retell'){const i=g.order[g.rturn];if(!gone(P[i])&&P[i].retellOf!==i)break;passRetell(g)}
  if(g.phase==='vote')closeVote(g);
@@ -465,14 +514,16 @@ function runHooks(){ // the host's phone plays the Claude voices, if there are a
 function subscribe(){
  if(CHAN)SB().removeChannel(CHAN);
  const code=ONLINE.code;
- CHAN=SB().channel('sala-'+code,{config:{presence:{key:UID}}})
+ const ch=CHAN=SB().channel('sala-'+code,{config:{presence:{key:UID}}})
   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'rooms',filter:'code=eq.'+code},async pl=>{
    const r=pl.new||{};if(!ONLINE||ONLINE.code!==code)return;
    if(r.version>VER){if(r.state){G=r.state;VER=r.version}else await pull();refresh()}
   })
-  .on('presence',{event:'sync'},()=>{HERE=new Set(Object.keys(CHAN.presenceState()));noteGone();render()})
+  .on('presence',{event:'sync'},()=>readPresence())
   .subscribe(async st=>{
-   if(st==='SUBSCRIBED'){try{await CHAN.track({uid:UID,at:Date.now()})}catch(e){}if(await pull())refresh()}
+   if(ch!==CHAN)return;
+   if(st==='CLOSED'){setTimeout(()=>{if(ch===CHAN&&ONLINE)subscribe()},2000);return} // the server closed it: come back to the room
+   if(st==='SUBSCRIBED'){sendActive();if(await pull())refresh()}
   });
 }
 async function enterRoom(code,st,ver){
@@ -538,7 +589,7 @@ async function resumeRoom(code){ // reopening the page: go back to your table
 }
 function leaveRoom(){
  if(CHAN){try{SB().removeChannel(CHAN)}catch(e){}CHAN=null}
- ONLINE=null;G=null;VER=0;HERE=new Set();goneAt={};clearTimeout(goneT);skipAsk=null;menu='home';
+ ONLINE=null;G=null;VER=0;HERE=new Set();goneAt={};activeAt={};seenAt={};waitAt={};clearTimeout(goneT);skipAsk=null;menu='home';
  try{localStorage.removeItem('ccm-room')}catch(e){}
  try{history.replaceState(null,'',location.pathname)}catch(e){}
  render();
@@ -652,7 +703,7 @@ function render(){
 function renderScreen(){
  const away=showGal||!!PL.view;
  $('galView').classList.toggle('hide',!showGal);$('plenView').classList.toggle('hide',!PL.view);$('gameView').classList.toggle('hide',away);$('table').classList.toggle('hide',away);$('steps').classList.toggle('hide',away);
- $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.6 · elige cómo jugar','Prototype v2.6 · choose how to play');document.documentElement.lang=LANG;
+ $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.7 · elige cómo jugar','Prototype v2.7 · choose how to play');document.documentElement.lang=LANG;
  if(PL.view)return; // the plenary draws itself (drawPlen), so a change at the table never erases what you are writing
  if(showGal){renderGallery();return}
  drawSteps();drawTable();
@@ -756,22 +807,26 @@ async function claudeSwaps(){
   try{const r=await ask(`Juego de cuentos. Tus chispas: ${q0.chispas.join(' y ')}. Tus tres cartas de función: ${q0.cards.map((c,i)=>i+': '+cardName(c)).join('; ')}. Ordénalas como quieras para tu cuento: la primera será el comienzo, la segunda el medio, la tercera el final. Responde solo con JSON: {"order":[tres índices]}`,'quick');const o=(r.order||[]).map(Number);if(o.length===3&&[0,1,2].every(k=>o.includes(k)))ord=o}catch(e){}
   await act(g=>{const q=g.players[pi];if(g.phase!=='cards'||q.swapped)return false;if(ord)q.cards=ord.map(k=>q.cards[k]);q.swapped=true});
  }}finally{swapBusy=false}
+ step();
 }
 function renderCards(a){
  const me=G.players[human()];
- const others=G.players.filter((p,i)=>i!==human()).map(p=>`${esc(p.name)}: ${p.swapped?esc(p.swapNote||''):p.human?T('escogiendo…','choosing…'):T('pensando…','thinking…')}`).join(' · ');
- a.innerHTML=`<h2>${T('Tus tres cartas','Your three cards')}</h2><p class="note">${me.swapped?T('Ya cambiaste. Ahora ordénalas como quieras con las flechas: la 1ª carta es tu ronda 1, la 2ª tu ronda 2 y la 3ª el final.','You have traded. Now arrange them however you like with the arrows: card 1 is your round 1, card 2 your round 2, card 3 the ending.'):T('Toca las cartas que quieras cambiar (una, dos o tres). Solo se puede cambiar una vez.','Tap the cards you want to trade (one, two or three). You can only trade once.')}</p>
- <div class="cards big" id="myCards">${me.cards.map((c,i)=>cardHTML(c,{idx:me.swapped?null:i,cls:(me.swapped?'':'pick ')+(marked.has(i)?'marked':''),label:T(`${i+1}ª carta`,`Card ${i+1}`),draw:me.swapped,move:me.swapped?i:null})).join('')}</div>
+ const others=G.players.filter((p,i)=>i!==human()).map(p=>`${esc(p.name)}: ${p.ready?T('listo','ready'):p.swapped&&ONLINE&&p.human?T('ordenando sus cartas…','arranging their cards…'):p.swapped?esc(p.swapNote||''):p.human?T('escogiendo…','choosing…'):T('pensando…','thinking…')}`).join(' · ');
+ a.innerHTML=`<h2>${T('Tus tres cartas','Your three cards')}</h2><p class="note">${me.ready?T('Tus cartas están listas. El juego empieza cuando todos lo estén.','Your cards are ready. The game starts when everyone is.'):me.swapped?T('Ya cambiaste. Ahora ordénalas como quieras con las flechas: la 1ª carta es tu ronda 1, la 2ª tu ronda 2 y la 3ª el final.','You have traded. Now arrange them however you like with the arrows: card 1 is your round 1, card 2 your round 2, card 3 the ending.'):T('Toca las cartas que quieras cambiar (una, dos o tres). Solo se puede cambiar una vez.','Tap the cards you want to trade (one, two or three). You can only trade once.')}</p>
+ <div class="cards big" id="myCards">${me.cards.map((c,i)=>cardHTML(c,{idx:me.swapped?null:i,cls:(me.swapped?'':'pick ')+(marked.has(i)?'marked':''),label:T(`${i+1}ª carta`,`Card ${i+1}`),draw:me.swapped,move:me.swapped&&!me.ready?i:null})).join('')}</div>
  ${me.swapped?`<p class="note">${T('¿Cómo luce para ti cada función? Dibújala antes de empezar, si quieres.','What does each function look like to you? Draw it before you start, if you like.')}</p>`:''}
  <p>${T('Tus chispas','Your sparks')}: ${me.chispas.map(c=>`<span class="chip">${esc(c)}</span>`).join(' ')}</p>
  <div class="row">${me.swapped?'':`<button id="swapBtn">${marked.size?T(`Cambiar ${marked.size}`,`Trade ${marked.size}`):T('Me quedo con estas','Keep these')}</button>`}
- ${me.swapped?`<button id="toRound" ${G.players.every(p=>p.swapped)?'':'disabled'}>${T('Cartas boca arriba: empezar','Cards face up: start')}</button>`:''}</div>
+ ${me.swapped&&ONLINE?(me.ready?'':`<button id="toRound">${T('Mis cartas están listas','My cards are ready')}</button>`):me.swapped?`<button id="toRound" ${G.players.every(p=>p.swapped)?'':'disabled'}>${T('Cartas boca arriba: empezar','Cards face up: start')}</button>`:''}</div>
  <p class="note">${others}</p>`;
 }
 async function doSwap(){const me=human(),ks=[...marked];marked=new Set();
  await act(g=>{const q=g.players[me];if(g.phase!=='cards'||q.swapped)return false;ks.forEach(k=>{q.cards[k]=g.deck.shift()});q.swapped=true;q.swapNote=ks.length?T(`cambió ${ks.length}`,`traded ${ks.length}`):T('se quedó con sus cartas','kept their cards')})}
+function beginRounds(g){const n=g.players.length,s=Math.random()*n|0;g.order=[...Array(n).keys()].map(k=>(s+k)%n);g.phase='round';g.round=0;g.turn=0}
 async function startRounds(){
- await act(g=>{if(g.phase!=='cards'||!g.players.every(p=>p.swapped))return false;const n=g.players.length,s=Math.random()*n|0;g.order=[...Array(n).keys()].map(k=>(s+k)%n);g.phase='round';g.round=0;g.turn=0});
+ // online each player says "ready" and the last one starts the game (settle), so nobody is cut off while ordering cards
+ if(ONLINE)await act(g=>{const p=g.players.find(q=>q.uid===UID);if(g.phase!=='cards'||!p||!p.swapped||p.ready)return false;p.ready=true});
+ else await act(g=>{if(g.phase!=='cards'||!g.players.every(p=>p.swapped))return false;beginRounds(g)});
  step();
 }
 function cur(){return G.players[G.order[G.turn]]}
@@ -1195,7 +1250,7 @@ document.addEventListener('click',e=>{
  if(id==='resume'){doResume();return}
  if(id==='goOn'){finishResume();return}
  if(id==='fsBtn'){const el=document.documentElement;try{const pr=document.fullscreenElement?document.exitFullscreen():(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(pr&&pr.then)pr.then(()=>render(),()=>{t.textContent=T('No disponible aquí','Not available here')})}catch(_){t.textContent=T('No disponible aquí','Not available here')}return}
- if(t.dataset.mv!=null&&G){const me=human(),k=+t.dataset.mv,j=k+(+t.dataset.d);if(j>=0&&j<3)act(g=>{if(g.phase!=='cards')return false;const c=g.players[me].cards;[c[k],c[j]]=[c[j],c[k]]});return}
+ if(t.dataset.mv!=null&&G){const me=human(),k=+t.dataset.mv,j=k+(+t.dataset.d);if(j>=0&&j<3)act(g=>{if(g.phase!=='cards'||g.players[me].ready)return false;const c=g.players[me].cards;[c[k],c[j]]=[c[j],c[k]]});return}
  if(id==='langBtn'){LANG=LANG==='en'?'es':'en';try{localStorage.setItem('ccm-lang',LANG)}catch(_){}render();if(PL.view)drawPlen();return}
  if(t.dataset.seat!=null){const el=$('tale'+t.dataset.seat);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
  if(id==='go'){startGame();keepAwake()}
