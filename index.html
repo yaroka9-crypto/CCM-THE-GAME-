@@ -37,7 +37,8 @@ button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
 button.ghost{background:var(--paper);color:var(--line)}
 a.btn{display:inline-flex;align-items:center;font-weight:800;min-height:44px;padding:8px 18px;border-radius:14px;border:3px solid var(--line);background:var(--yellow);color:var(--line);box-shadow:3px 3px 0 var(--line);text-decoration:none}
 a.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
-header button{min-height:40px;padding:6px 12px;font-size:14px}
+header button,header select{min-height:40px;padding:6px 12px;font-size:14px}
+header select{width:auto;font-weight:800;border-radius:14px;background:var(--paper);color:var(--line);box-shadow:3px 3px 0 var(--line);cursor:pointer}
 button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
 button:disabled{opacity:.5;cursor:default}
 input,textarea,select{font:inherit;font-size:16px;width:100%;border-radius:12px;border:3px solid var(--line);padding:10px 12px;background:#fff;color:var(--pt)}
@@ -236,7 +237,7 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 <body>
 <header>
   <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.8 · elige cómo jugar</p></div></div>
-  <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
+  <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><select id="langSel" aria-label="Idioma / Language / Idioma"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
 </header>
 <main>
   <section id="galView" class="panel hide"></section>
@@ -258,15 +259,19 @@ const DECK=[
 ];
 const BANK=['perro','casa','bruja','poeta','montaña','tortuga','reloj','canoa','espejo','abuela','llave','jaguar','sombrero','luna','río','violín','semilla','puerta','hormiga','piedra','tijeras','nube','barco','pan','pluma','escalera','farol','anzuelo','caracol','vela','cometa','tambor','hamaca','cuchara','mapa','colibrí','rana','campana','panadero','pescador','zapato','gallina','maleta','tren','árbol','pozo','corona','serpiente','guitarra','cartero'];
 const VOICES=['Claude Río','Claude Viento','Claude Fuego','Claude Tierra'];
-const PHASES=[['setup','Mesa','Table'],['chispas','Chispas','Sparks'],['cards','Cartas','Cards'],['r0','Ronda 1','Round 1'],['r1','Ronda 2','Round 2'],['r2','Ronda 3','Round 3'],['coin','Cara o sello','Heads or tails'],['retell','Recontar','Retell'],['vote','Votar','Vote'],['end','Plenaria','Plenary']];
+const PHASES=[['setup','Mesa','Table','Mesa'],['chispas','Chispas','Sparks','Faíscas'],['cards','Cartas','Cards','Cartas'],['r0','Ronda 1','Round 1','Rodada 1'],['r1','Ronda 2','Round 2','Rodada 2'],['r2','Ronda 3','Round 3','Rodada 3'],['coin','Cara o sello','Heads or tails','Cara ou coroa'],['retell','Recontar','Retell','Recontar'],['vote','Votar','Vote','Votar'],['end','Plenaria','Plenary','Plenária']];
 const LET='ABCDEFGHIJKL';
 let LANG='es';try{LANG=localStorage.getItem('ccm-lang')||'es'}catch(e){}
-{const l=new URLSearchParams(location.search).get('lang');if(l==='es'||l==='en'){LANG=l;try{localStorage.setItem('ccm-lang',l)}catch(e){}}}
-const T=(es,en)=>LANG==='en'?en:es;
+{const l=new URLSearchParams(location.search).get('lang');if(['es','en','pt'].includes(l)){LANG=l;try{localStorage.setItem('ccm-lang',l)}catch(e){}}}
+const T=(es,en,pt)=>LANG==='en'?en:LANG==='pt'?pt:es;
 const EN={"Victoria": "Victory", "Una visión": "A vision", "Una misión difícil": "A difficult mission", "Una marca por vida": "A lifelong mark", "Una gran travesía": "A great journey", "Una enseñanza": "A teaching", "Una despedida": "A farewell", "Una derrota": "A defeat", "Un don o regalo mágico": "A magical gift", "Un dilema": "A dilemma", "Traición": "Betrayal", "Separación": "Separation", "Sacrificio por otro": "Sacrifice for another", "Romper una promesa": "Breaking a promise", "Robo": "Theft", "Rescate": "Rescue", "Prohibición": "Prohibition", "Persecución": "Pursuit", "Opresión": "Oppression", "Mantener o revelar un secreto": "Keeping or revealing a secret", "Lucha por lo justo": "Fighting for what is right", "Locura de amor": "Madness of love", "Liberación": "Liberation", "La palabra dulce": "The sweet word", "Injuria o mentira": "Insult or lie", "Infatuación u obsesión": "Infatuation or obsession", "Humillación": "Humiliation", "Hacer una promesa": "Making a promise", "Gran pérdida": "Great loss", "Gloria": "Glory", "Engaño": "Deceit", "Encuentro fortuito": "Chance encounter", "Emparejamiento o matrimonio": "Pairing or marriage", "Embarazo o plantar una semilla": "Pregnancy or planting a seed", "El antagonista es revelado": "The antagonist is revealed", "Desilusión": "Disillusion", "Declaración de un reto": "Declaring a challenge", "De incógnito": "Incognito", "Cumplir una promesa": "Fulfilling a promise", "Creación": "Creation", "Confrontando al antagonista": "Confronting the antagonist", "Celebración": "Celebration", "Breakthrough": "Breakthrough", "Arriesgándolo todo": "Risking it all", "Amigo de por vida": "Friend for life", "Alianza": "Alliance", "Alejamiento": "Going away", "Al infinito": "To infinity", "Calumnia": "Slander", "Un gran sacrificio": "A great sacrifice", "Un mensaje divino": "A divine message", "Claridad o conciencia": "Clarity or awareness", "Perder el camino": "Losing the way", "Acusación falsa": "False accusation", "Deseo insensato": "Unwise wish", "Hambruna": "Famine", "Contemplación": "Contemplation", "Transgresión": "Transgression", "Complicidad": "Complicity", "Fechoría": "Villainy", "Mediación": "Mediation", "Partida": "Departure", "Prueba": "Proof", "Reacción del héroe": "The hero's reaction", "Lucha": "Fight", "Enmienda": "Amends", "Regreso": "Return", "Socorro": "Help", "Fingimiento": "Pretense", "Reconocimiento": "Recognition", "Transfiguración": "Transfiguration", "Castigo": "Punishment", "Disfraz": "Disguise", "Escudo": "Shield", "Marca": "Mark", "Combate": "Combat", "Camino a la libertad": "Road to freedom", "El héroe aparece": "The hero appears", "Unión": "Union", "Descubrimiento": "Unveiling", "Reparación": "Reparation", "Transformación": "Transformation", "Auxilio": "Aid", "Dicha absoluta": "Absolute joy", "Carencia": "Lack", "Libertad": "Freedom"};
-const cn=n=>LANG==='en'?(EN[n]||n):n;
+const PT={"Victoria": "Vitória", "Una visión": "Uma visão", "Una misión difícil": "Uma missão difícil", "Una marca por vida": "Uma marca para a vida toda", "Una gran travesía": "Uma grande travessia", "Una enseñanza": "Um ensinamento", "Una despedida": "Uma despedida", "Una derrota": "Uma derrota", "Un don o regalo mágico": "Um dom ou presente mágico", "Un dilema": "Um dilema", "Traición": "Traição", "Separación": "Separação", "Sacrificio por otro": "Sacrifício por outro", "Romper una promesa": "Quebrar uma promessa", "Robo": "Roubo", "Rescate": "Resgate", "Prohibición": "Proibição", "Persecución": "Perseguição", "Opresión": "Opressão", "Mantener o revelar un secreto": "Guardar ou revelar um segredo", "Lucha por lo justo": "Luta pelo que é justo", "Locura de amor": "Loucura de amor", "Liberación": "Libertação", "La palabra dulce": "A palavra doce", "Injuria o mentira": "Injúria ou mentira", "Infatuación u obsesión": "Paixão cega ou obsessão", "Humillación": "Humilhação", "Hacer una promesa": "Fazer uma promessa", "Gran pérdida": "Grande perda", "Gloria": "Glória", "Engaño": "Engano", "Encuentro fortuito": "Encontro por acaso", "Emparejamiento o matrimonio": "União ou casamento", "Embarazo o plantar una semilla": "Gravidez ou plantar uma semente", "El antagonista es revelado": "O antagonista é revelado", "Desilusión": "Desilusão", "Declaración de un reto": "Lançar um desafio", "De incógnito": "Incógnito", "Cumplir una promesa": "Cumprir uma promessa", "Creación": "Criação", "Confrontando al antagonista": "Enfrentando o antagonista", "Celebración": "Celebração", "Breakthrough": "A grande virada", "Arriesgándolo todo": "Arriscando tudo", "Amigo de por vida": "Amigo para a vida toda", "Alianza": "Aliança", "Alejamiento": "Afastamento", "Al infinito": "Ao infinito", "Calumnia": "Calúnia", "Un gran sacrificio": "Um grande sacrifício", "Un mensaje divino": "Uma mensagem divina", "Claridad o conciencia": "Clareza ou consciência", "Perder el camino": "Perder o caminho", "Acusación falsa": "Acusação falsa", "Deseo insensato": "Desejo insensato", "Hambruna": "Grande fome", "Contemplación": "Contemplação", "Transgresión": "Transgressão", "Complicidad": "Cumplicidade", "Fechoría": "Malfeitoria", "Mediación": "Mediação", "Partida": "Partida", "Prueba": "Prova", "Reacción del héroe": "Reação do herói", "Lucha": "Luta", "Enmienda": "Corrigir o erro", "Regreso": "Regresso", "Socorro": "Socorro", "Fingimiento": "Fingimento", "Reconocimiento": "Reconhecimento", "Transfiguración": "Transfiguração", "Castigo": "Castigo", "Disfraz": "Disfarce", "Escudo": "Escudo", "Marca": "Marca", "Combate": "Combate", "Camino a la libertad": "Caminho para a liberdade", "El héroe aparece": "O herói aparece", "Unión": "União", "Descubrimiento": "Descoberta", "Reparación": "Reparação", "Transformación": "Transformação", "Auxilio": "Auxílio", "Dicha absoluta": "Felicidade absoluta", "Carencia": "Carência", "Libertad": "Liberdade"};
+const cardIn=(n,l)=>(l==='en'?EN[n]:l==='pt'?PT[n]:n)||n; // card name in a language
+const cn=n=>cardIn(n,LANG);
 const BANK_EN=['dog','house','witch','poet','mountain','turtle','clock','canoe','mirror','grandmother','key','jaguar','hat','moon','river','violin','seed','door','ant','stone','scissors','cloud','boat','bread','feather','ladder','lantern','fishhook','snail','candle','kite','drum','hammock','spoon','map','hummingbird','frog','bell','baker','fisherman','shoe','hen','suitcase','train','tree','well','crown','snake','guitar','postman'];
 const VOICES_EN=['Claude River','Claude Wind','Claude Fire','Claude Earth'];
+const BANK_PT=['cachorro','casa','bruxa','poeta','montanha','tartaruga','relógio','canoa','espelho','avó','chave','onça','chapéu','lua','rio','violino','semente','porta','formiga','pedra','tesoura','nuvem','barco','pão','pena','escada','lampião','anzol','caracol','vela','pipa','tambor','rede','colher','mapa','beija-flor','rã','sino','padeiro','pescador','sapato','galinha','mala','trem','árvore','poço','coroa','serpente','violão','carteiro'];
+const VOICES_PT=['Claude Rio','Claude Vento','Claude Fogo','Claude Terra'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -303,9 +308,9 @@ async function act(fn){
   if(data&&data.length){netClear();G=g;VER=data[0].version;render();return true}
   await pull();
  }
- netErr({message:T('Otro jugador estaba cambiando la mesa al mismo tiempo. Intenta de nuevo.','Another player was changing the table at the same time. Try again.')});return false;
+ netErr({message:T('Otro jugador estaba cambiando la mesa al mismo tiempo. Intenta de nuevo.','Another player was changing the table at the same time. Try again.','Outro jogador estava mexendo na mesa ao mesmo tempo. Tente de novo.')});return false;
 }
-function netErr(e){console.warn(e);const m=$('msg')||netBox();let t=(e&&e.message)||String(e);if((e&&e.name==='AbortError')||/abort|timeout|failed to fetch|networkerror|load failed/i.test(t))t=T('No hubo respuesta del servidor de las salas. Revisa tu conexión e intenta otra vez.','The room server did not answer. Check your connection and try again.')+' ('+t+')';if(m){m.textContent=(/anonymous/i.test(t)?T('Falta activar el inicio de sesión anónimo en Supabase. ','Anonymous sign-in is not enabled in Supabase. '):'')+T('Error: ','Error: ')+t;m.classList.add('err');m.scrollIntoView({block:'nearest'})}}
+function netErr(e){console.warn(e);const m=$('msg')||netBox();let t=(e&&e.message)||String(e);if((e&&e.name==='AbortError')||/abort|timeout|failed to fetch|networkerror|load failed/i.test(t))t=T('No hubo respuesta del servidor de las salas. Revisa tu conexión e intenta otra vez.','The room server did not answer. Check your connection and try again.','O servidor das salas não respondeu. Confira sua conexão e tente outra vez.')+' ('+t+')';if(m){m.textContent=(/anonymous/i.test(t)?T('Falta activar el inicio de sesión anónimo en Supabase. ','Anonymous sign-in is not enabled in Supabase. ','Falta ativar o login anônimo no Supabase. '):'')+T('Error: ','Error: ','Erro: ')+t;m.classList.add('err');m.scrollIntoView({block:'nearest'})}}
 
 // During the rounds there is no message line on screen, so network trouble shows in a strip at the bottom.
 function netBox(){let b=$('netMsg');if(!b){b=document.createElement('p');b.id='netMsg';b.setAttribute('role','alert');document.body.appendChild(b)}return b}
@@ -321,20 +326,20 @@ function dropDraft(){try{localStorage.removeItem(DRAFT)}catch(e){}}
 
 function drawSteps(){
  const cur=PHASES.findIndex(p=>p[0]===phaseId());
- $('steps').innerHTML=PHASES.map((p,i)=>`<span class="${i===cur?'on':i<cur?'done':''}">${T(p[1],p[2])}</span>`).join('');
+ $('steps').innerHTML=PHASES.map((p,i)=>`<span class="${i===cur?'on':i<cur?'done':''}">${T(p[1],p[2],p[3])}</span>`).join('');
 }
 function cardHTML(i,opts={}){
  const d=DECK[i],art=artOf(d[0]);
- return `<div class="card ${opts.cls||''}" ${opts.idx!=null?`data-k="${opts.idx}" tabindex="0" role="button"`:''} style="--c:${SRC[d[1]][1]}">${art?`<img src="${esc(art)}" alt="">`:''}<small>${opts.label||T(SRC[d[1]][0],SRC[d[1]][2])}</small>${esc(cn(d[0]))}${opts.stop?`<span class="stopHere">${esc(opts.stop)}</span>`:''}${opts.move!=null?`<div class="mv"><button class="ghost" data-mv="${opts.move}" data-d="-1" aria-label="${T('Mover a la izquierda','Move left')}" ${opts.move===0?'disabled':''}>◀</button><button class="ghost" data-mv="${opts.move}" data-d="1" aria-label="${T('Mover a la derecha','Move right')}" ${opts.move===2?'disabled':''}>▶</button></div>`:''}${opts.draw?`<button class="ghost drawBtn" data-draw="${i}">${art?T('Volver a dibujar','Redraw'):T('Dibujar','Draw')}</button>`:''}</div>`;
+ return `<div class="card ${opts.cls||''}" ${opts.idx!=null?`data-k="${opts.idx}" tabindex="0" role="button"`:''} style="--c:${SRC[d[1]][1]}">${art?`<img src="${esc(art)}" alt="">`:''}<small>${opts.label||T(SRC[d[1]][0],SRC[d[1]][2],SRC[d[1]][3])}</small>${esc(cn(d[0]))}${opts.stop?`<span class="stopHere">${esc(opts.stop)}</span>`:''}${opts.move!=null?`<div class="mv"><button class="ghost" data-mv="${opts.move}" data-d="-1" aria-label="${T('Mover a la izquierda','Move left','Mover para a esquerda')}" ${opts.move===0?'disabled':''}>◀</button><button class="ghost" data-mv="${opts.move}" data-d="1" aria-label="${T('Mover a la derecha','Move right','Mover para a direita')}" ${opts.move===2?'disabled':''}>▶</button></div>`:''}${opts.draw?`<button class="ghost drawBtn" data-draw="${i}">${art?T('Volver a dibujar','Redraw','Desenhar de novo'):T('Dibujar','Draw','Desenhar')}</button>`:''}</div>`;
 }
 function storyHTML(p){
  if(!p.parts.length)return '';
- return p.parts.map((x,r)=>`<p><span class="tag">${T('Ronda','Round')} ${r+1} · ${esc(cardName(p.cards[r]))}</span>${x.syn?`<span class="syn">${esc(x.syn)}</span><br>`:''}${x.skip?`<i>${T('No estaba en la mesa.','Away from the table.')}</i>`:esc(x.text)}</p>${auBtn(x.audio)}`).join('');
+ return p.parts.map((x,r)=>`<p><span class="tag">${T('Ronda','Round','Rodada')} ${r+1} · ${esc(cardName(p.cards[r]))}</span>${x.syn?`<span class="syn">${esc(x.syn)}</span><br>`:''}${x.skip?`<i>${T('No estaba en la mesa.','Away from the table.','Não estava na mesa.')}</i>`:esc(x.text)}</p>${auBtn(x.audio)}`).join('');
 }
-const SRC={ccm:['CCM','var(--green)','CCM'],propp:['Propp','var(--purple)','Propp'],taller:['Taller','var(--orange)','Workshop']};
+const SRC={ccm:['CCM','var(--green)','CCM','CCM'],propp:['Propp','var(--purple)','Propp','Propp'],taller:['Taller','var(--orange)','Workshop','Oficina']};
 const SEATC=['var(--red)','var(--blue)','var(--purple)','var(--orange)','var(--green)'];
 function drawBoard(){
- const ps=G?G.players:[{name:T('Tú','You'),human:true,cards:[],chispas:[]}];
+ const ps=G?G.players:[{name:T('Tú','You','Você'),human:true,cards:[],chispas:[]}];
  const n=ps.length;
  const showCards=G&&['round','coin','retell','vote','end'].includes(G.phase);
  const seats=ps.map((p,i)=>{
@@ -347,15 +352,15 @@ function drawBoard(){
  }).join('');
  let mid='';const ph=G?G.phase:'setup';const left=G&&G.deck?G.deck.length:DECK.length;
  const pile=`<div class="pile"><i></i><i></i><i></i></div>`;
- if(ph==='setup')mid=`<img class="medal" src="logo.jpg" alt=""><div class="sm">${DECK.length} ${T('funciones en el mazo','functions in the deck')}</div>`;
- else if(ph==='lobby')mid=`<div class="ph">${T('Sala','Room')} ${esc(ONLINE?ONLINE.code:'')}</div><div class="sm">${ps.length} ${T('en la mesa','at the table')}</div>`;
- else if(ph==='chispas')mid=`<div class="ph">${T('Las chispas','The sparks')}</div><div class="sm">${T('Pide una letra y un número','Ask for a letter and a number')}</div>`;
- else if(ph==='cards')mid=`${pile}<div class="ph">${T('Tres cartas','Three cards')}</div><div class="sm">${left} ${T('en el mazo · un solo cambio','in the deck · one trade only')}</div>`;
- else if(ph==='round'){const p=G.players[G.order[G.turn]],c=DECK[p.cards[G.round]][0],art=artOf(c);mid=`<div class="ph">${T('Ronda','Round')} ${G.round+1}</div><div class="ccard">${art?`<img src="${esc(art)}" alt="">`:''}${esc(cn(c))}</div><div class="sm">${T('cuenta','telling:')} ${esc(p.name)}</div>`}
- else if(ph==='coin')mid=`<div class="mini-coin">${G.coin?(G.coin==='cara'?T('Cara','Heads'):T('Sello','Tails')):'?'}</div><div class="ph">${T('Cara o sello','Heads or tails')}</div>`;
- else if(ph==='retell')mid=`<div class="mini-coin">${G.coin==='cara'?'→':'←'}</div><div class="ph">${T('Recontar','Retell')}</div><div class="sm">${T('los cuentos pasan a la','stories pass to the')} ${G.coin==='cara'?T('derecha','right'):T('izquierda','left')}</div>`;
- else if(ph==='vote')mid=`<div class="ph">${T('¿El mejor cuento?','The best story?')}</div><div class="sm">${G.players.length*2} ${T('cuentos en la mesa','stories on the table')}</div>`;
- else mid=`<div class="ph">${T('¡A la plenaria!','To the plenary!')}</div>`;
+ if(ph==='setup')mid=`<img class="medal" src="logo.jpg" alt=""><div class="sm">${DECK.length} ${T('funciones en el mazo','functions in the deck','funções no baralho')}</div>`;
+ else if(ph==='lobby')mid=`<div class="ph">${T('Sala','Room','Sala')} ${esc(ONLINE?ONLINE.code:'')}</div><div class="sm">${ps.length} ${T('en la mesa','at the table','na mesa')}</div>`;
+ else if(ph==='chispas')mid=`<div class="ph">${T('Las chispas','The sparks','As faíscas')}</div><div class="sm">${T('Pide una letra y un número','Ask for a letter and a number','Peça uma letra e um número')}</div>`;
+ else if(ph==='cards')mid=`${pile}<div class="ph">${T('Tres cartas','Three cards','Três cartas')}</div><div class="sm">${left} ${T('en el mazo · un solo cambio','in the deck · one trade only','no baralho · uma troca só')}</div>`;
+ else if(ph==='round'){const p=G.players[G.order[G.turn]],c=DECK[p.cards[G.round]][0],art=artOf(c);mid=`<div class="ph">${T('Ronda','Round','Rodada')} ${G.round+1}</div><div class="ccard">${art?`<img src="${esc(art)}" alt="">`:''}${esc(cn(c))}</div><div class="sm">${T('cuenta','telling:','quem conta:')} ${esc(p.name)}</div>`}
+ else if(ph==='coin')mid=`<div class="mini-coin">${G.coin?(G.coin==='cara'?T('Cara','Heads','Cara'):T('Sello','Tails','Coroa')):'?'}</div><div class="ph">${T('Cara o sello','Heads or tails','Cara ou coroa')}</div>`;
+ else if(ph==='retell')mid=`<div class="mini-coin">${G.coin==='cara'?'→':'←'}</div><div class="ph">${T('Recontar','Retell','Recontar')}</div><div class="sm">${T('los cuentos pasan a la','stories pass to the','os contos passam para a')} ${G.coin==='cara'?T('derecha','right','direita'):T('izquierda','left','esquerda')}</div>`;
+ else if(ph==='vote')mid=`<div class="ph">${T('¿El mejor cuento?','The best story?','O melhor conto?')}</div><div class="sm">${G.players.length*2} ${T('cuentos en la mesa','stories on the table','contos na mesa')}</div>`;
+ else mid=`<div class="ph">${T('¡A la plenaria!','To the plenary!','Para a Plenária!')}</div>`;
  $('board').innerHTML=`<div class="rim"><div class="felt"></div></div><div class="center">${mid}</div>${seats}`;
 }
 function drawHands(){
@@ -365,14 +370,14 @@ function drawHands(){
   const act=(G.phase==='round'&&G.order[G.turn]===i)||(G.phase==='retell'&&G.order[G.rturn]===i);
   const vis=showCards||i===human()||p.swapped;
   return `<div class="hand ${act?'act':''}"><div class="hh"><span class="tok" style="--c:${SEATC[i%5]}">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><h3>${esc(p.name)}</h3></div>
-  <div class="cards">${p.cards.map((c,r)=>vis?cardHTML(c,{cls:G.phase!=='round'?'':r<G.round?'played':act&&r===G.round?'now':'',label:T(`${r+1}ª carta`,`Card ${r+1}`)}):`<div class="card back"></div>`).join('')}</div></div>`}).join('');
+  <div class="cards">${p.cards.map((c,r)=>vis?cardHTML(c,{cls:G.phase!=='round'?'':r<G.round?'played':act&&r===G.round?'now':'',label:T(`${r+1}ª carta`,`Card ${r+1}`,`${r+1}ª carta`)}):`<div class="card back"></div>`).join('')}</div></div>`}).join('');
 }
 function drawTable(){
  drawBoard();drawHands();
  if(!G||G.phase==='setup'||G.phase==='lobby'){$('table').innerHTML=rulesHTML();return}
  if(G.phase!=='end'){$('table').innerHTML=freshHTML();return}
  $('table').innerHTML=G.players.map((p,i)=>{
-  const ret=p.retell||p.raudio?`<p class="note" style="margin:8px 0 4px">${T('Recuenta el cuento de','Retells the story of')} ${esc(G.players[p.retellOf].name)}:</p>${p.retitle?`<h3>${esc(p.retitle)}</h3>`:''}<div class="story"><p style="white-space:pre-wrap">${esc(p.retell)}</p>${auBtn(p.raudio)}</div>`:'';
+  const ret=p.retell||p.raudio?`<p class="note" style="margin:8px 0 4px">${T('Recuenta el cuento de','Retells the story of','Reconta o conto de')} ${esc(G.players[p.retellOf].name)}:</p>${p.retitle?`<h3>${esc(p.retitle)}</h3>`:''}<div class="story"><p style="white-space:pre-wrap">${esc(p.retell)}</p>${auBtn(p.raudio)}</div>`:'';
   return `<div class="tale" id="tale${i}">${headHTML(p,i)}${p.title?`<h3>${esc(p.title)}</h3>`:''}<div class="story">${storyHTML(p)}</div>${ret}</div>`}).join('');
 }
 const headHTML=(p,i)=>`<div class="head"><span class="tok" style="--c:${SEATC[i%5]}">${esc((p.name.replace('Claude ','')[0]||'?').toUpperCase())}</span><h3>${esc(p.name)}</h3></div>`;
@@ -386,14 +391,14 @@ function freshHTML(){
  const list=G.players.map((p,i)=>i).filter(i=>i!==me&&seq(i)>mine&&(re||!G.players[i].parts[G.players[i].parts.length-1].skip)).sort((x,y)=>seq(y)-seq(x));
  const told=G.players.some(p=>p.parts.length);
  return list.map(i=>{const p=G.players[i],x=re?{text:p.retell,audio:p.raudio}:p.parts[p.parts.length-1];
-  return `<div class="tale" id="tale${i}">${headHTML(p,i)}<span class="by">${T('Acaba de contar','Just told')}</span><div class="story" style="max-height:none"><p style="white-space:pre-wrap">${x.syn?`<span class="syn">${esc(x.syn)}</span>\n`:''}${esc(x.text)}</p>${auBtn(x.audio)}</div></div>`}).join('')
-  +(told?`<p style="grid-column:1/-1;margin:0;text-align:center">${T('Los cuentos ya contados están guardados. Vuelven completos al final.','The stories already told are saved. They come back in full at the end.')}</p>`:'');
+  return `<div class="tale" id="tale${i}">${headHTML(p,i)}<span class="by">${T('Acaba de contar','Just told','Acabou de contar')}</span><div class="story" style="max-height:none"><p style="white-space:pre-wrap">${x.syn?`<span class="syn">${esc(x.syn)}</span>\n`:''}${esc(x.text)}</p>${auBtn(x.audio)}</div></div>`}).join('')
+  +(told?`<p style="grid-column:1/-1;margin:0;text-align:center">${T('Los cuentos ya contados están guardados. Vuelven completos al final.','The stories already told are saved. They come back in full at the end.','Os contos já contados estão guardados. Voltam completos no final.')}</p>`:'');
 }
 function drawSign(){
  const el=$('sign'),on=G&&!showGal&&!PL.view&&human()>=0&&(G.phase==='round'||G.phase==='retell');el.classList.toggle('hide',!on);if(!on)return;
  const p=G.players[G.order[G.phase==='round'?G.turn:G.rturn]],mine=myTurn()||(G.paused&&p===G.players[human()]);
  el.classList.toggle('mine',mine);el.disabled=!mine;el.style.opacity=1;
- el.textContent=mine?T(`¡Te toca a ti, ${p.name}!`,`Your turn, ${p.name}!`):T(`Cuenta ${p.name}. Espera tu turno.`,`${p.name} is telling. Wait for your turn.`);
+ el.textContent=mine?T(`¡Te toca a ti, ${p.name}!`,`Your turn, ${p.name}!`,`É a sua vez, ${p.name}!`):T(`Cuenta ${p.name}. Espera tu turno.`,`${p.name} is telling. Wait for your turn.`,`${p.name} está contando. Espere a sua vez.`);
 }
 function rulesHTML(){
  if(LANG==='en')return `<div class="tale rules" style="grid-column:1/-1"><h2>How to play</h2><ol>
@@ -405,6 +410,15 @@ function rulesHTML(){
  <li><b>Heads or tails.</b> Heads, stories pass to the right; tails, to the left. You receive your neighbour's cards (in order) and sparks and retell their story, which is now yours: change the ending, the colour, anything.</li>
  <li><b>Name it.</b> When you finish a story, give it a name. That is how it appears in the vote.</li>
  <li><b>Vote.</b> Each table produces twice as many stories as players. Choose the best one by its name, without knowing whose it is, and whoever told it can send it to the Plenary, where anyone can read it. Chance settles a tie.</li></ol></div>`;
+ if(LANG==='pt')return `<div class="tale rules" style="grid-column:1/-1"><h2>Como se joga</h2><ol>
+ <li><b>Cartas.</b> Cada jogador recebe três cartas de função. Pode trocar uma, duas ou três, uma vez só. Depois elas ficam viradas para cima, à vista de todos.</li>
+ <li><b>Faíscas.</b> Cada jogador oferece três ou quatro substantivos concretos (cachorro, casa, bruxa, poeta). Eles são sorteados em duas colunas, uma de letras e outra de números. Cada jogador pede uma letra e um número, e essas são as suas duas faíscas.</li>
+ <li><b>Rodada 1.</b> "Era uma vez…" Com as suas faíscas na cabeça, você conta até chegar à sua primeira função. Não diz o nome dela: cria a situação. E para.</li>
+ <li><b>Rodada 2.</b> Os contos já contados ficam escondidos. De memória, você dá a sinopse do seu e segue direto até a segunda carta.</li>
+ <li><b>Rodada 3.</b> Sinopse das duas primeiras e, com a terceira carta, você conclui.</li>
+ <li><b>Cara ou coroa.</b> Cara, os contos passam para a direita; coroa, para a esquerda. Você recebe as cartas (na ordem) e as faíscas do vizinho e reconta o conto dele, que agora é seu: pode mudar o final, a cor, o que quiser.</li>
+ <li><b>Dê um nome.</b> Quando terminar um conto, dê um nome a ele. É assim que ele aparece na votação.</li>
+ <li><b>Votação.</b> De cada mesa saem duas vezes mais contos do que jogadores. Escolhe-se o melhor pelo nome, sem saber de quem é, e quem contou pode enviá-lo à Plenária, onde qualquer pessoa pode ler. Se der empate, a sorte decide.</li></ol></div>`;
  return `<div class="tale rules" style="grid-column:1/-1"><h2>Cómo se juega</h2><ol>
  <li><b>Cartas.</b> Cada jugador recibe tres cartas de función. Puede cambiar una, dos o tres, una sola vez. Después quedan boca arriba para todos.</li>
  <li><b>Chispas.</b> Cada jugador aporta tres o cuatro sustantivos concretos (perro, casa, bruja, poeta). Se reparten al azar en dos columnas, una de letras y otra de números. Cada jugador pide una letra y un número, y esas son sus dos chispas.</li>
@@ -431,10 +445,10 @@ function say(text,under,err){
  m.textContent=text;m.classList.toggle('err',!!err);
  m.scrollIntoView({block:'nearest'});
 }
-function needName(){say(T('Escribe tu nombre aquí arriba y vuelve a tocar el botón.','Write your name above, then tap the button again.'),'pname',true);$('pname').focus()}
+function needName(){say(T('Escribe tu nombre aquí arriba y vuelve a tocar el botón.','Write your name above, then tap the button again.','Escreva seu nome aqui em cima e toque no botão de novo.'),'pname',true);$('pname').focus()}
 const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no({name:'AbortError',message:'timeout'}),ms))]);
 async function ensureAuth(){
- if(!SB())throw {message:T('No cargó Supabase. Revisa tu conexión.','Supabase did not load. Check your connection.')};
+ if(!SB())throw {message:T('No cargó Supabase. Revisa tu conexión.','Supabase did not load. Check your connection.','O Supabase não carregou. Confira sua conexão.')};
  const {data:{session}}=await SB().auth.getSession();
  if(session){UID=session.user.id;return}
  const {data,error}=await SB().auth.signInAnonymously();if(error)throw error;UID=data.user.id;
@@ -448,7 +462,7 @@ async function pull(){
  return true;
 }
 function refresh(){
- if(ONLINE&&human()<0&&G.phase!=='lobby'){leaveRoom();menu='friends';render();say(T('La partida empezó sin ti. Pide que abran otra sala.','The game started without you. Ask for a new room.'),'mCreate',true);return}
+ if(ONLINE&&human()<0&&G.phase!=='lobby'){leaveRoom();menu='friends';render();say(T('La partida empezó sin ti. Pide que abran otra sala.','The game started without you. Ask for a new room.','A partida começou sem você. Peça que abram outra sala.'),'mCreate',true);return}
  if(ONLINE&&human()>=0&&G.players[human()].away===true)comeBack();
  render();runHooks();
 }
@@ -494,7 +508,7 @@ function tick(){ // redraws only when a "go on without" button should appear or 
  if(next.length&&!G.paused)tickT=setTimeout(tick,Math.min(...next)-now+50);
 }
 function drawHere(){ // on the phone of whoever is holding up the table
- const me=seat(),w=!me||G.paused?'':me.away==='idle'?T('La mesa siguió sin ti. Toca la pantalla para volver.','The table went on without you. Tap the screen to come back.'):Date.now()>=hereDue()?T('¿Sigues ahí? La mesa te espera. Toca la pantalla.','Are you still there? The table is waiting for you. Tap the screen.'):'';
+ const me=seat(),w=!me||G.paused?'':me.away==='idle'?T('La mesa siguió sin ti. Toca la pantalla para volver.','The table went on without you. Tap the screen to come back.','A mesa seguiu sem você. Toque na tela para voltar.'):Date.now()>=hereDue()?T('¿Sigues ahí? La mesa te espera. Toca la pantalla.','Are you still there? The table is waiting for you. Tap the screen.','Ainda está aí? A mesa está esperando por você. Toque na tela.'):'';
  let b=$('hereMsg');if(!w){if(b)b.remove();return}
  if(!b){b=document.createElement('p');b.id='hereMsg';b.setAttribute('role','status');document.body.appendChild(b);chime()}
  b.textContent=w;
@@ -523,7 +537,7 @@ function drawSkip(){
  if(!ONLINE||!G||human()<0){clearTimeout(tickT);const b=$('hereMsg');if(b)b.remove();return}
  markWaiting();skipSig=G.paused?'':sigNow();tick();if(G.paused)return;
  const l=holding(G).filter(canSkip);if(!l.length){skipAsk=null;return}
- $('action').insertAdjacentHTML('beforeend',l.map(i=>{const p=G.players[i],n=esc(p.name);return `<div class="gone"><b>${HERE.has(p.uid)?T(`${n} no ha tocado el juego en un rato.`,`${n} has not touched the game for a while.`):T(`${n} perdió la conexión.`,`${n} lost the connection.`)}</b>${skipAsk===p.uid?`<p>${T(`La mesa sigue y no espera a ${n}. Si vuelve, entra otra vez al juego.`,`The table goes on without waiting for ${n}. They can rejoin if they come back.`)}</p><div class="row"><button data-skip="${i}">${T('Sí, seguir','Yes, go on')}</button><button class="ghost" id="skipNo">${T('Esperar','Wait')}</button></div>`:`<div class="row"><button class="ghost" data-skip-ask="${esc(p.uid)}">${T(`Seguir sin ${n}`,`Go on without ${n}`)}</button></div>`}</div>`}).join(''));
+ $('action').insertAdjacentHTML('beforeend',l.map(i=>{const p=G.players[i],n=esc(p.name);return `<div class="gone"><b>${HERE.has(p.uid)?T(`${n} no ha tocado el juego en un rato.`,`${n} has not touched the game for a while.`,`Faz um tempo que ${n} não toca no jogo.`):T(`${n} perdió la conexión.`,`${n} lost the connection.`,`${n} perdeu a conexão.`)}</b>${skipAsk===p.uid?`<p>${T(`La mesa sigue y no espera a ${n}. Si vuelve, entra otra vez al juego.`,`The table goes on without waiting for ${n}. They can rejoin if they come back.`,`A mesa segue sem esperar por ${n}. Se voltar, entra de novo no jogo.`)}</p><div class="row"><button data-skip="${i}">${T('Sí, seguir','Yes, go on','Sim, seguir')}</button><button class="ghost" id="skipNo">${T('Esperar','Wait','Esperar')}</button></div>`:`<div class="row"><button class="ghost" data-skip-ask="${esc(p.uid)}">${T(`Seguir sin ${n}`,`Go on without ${n}`,`Seguir sem ${n}`)}</button></div>`}</div>`}).join(''));
 }
 async function skipPlayer(i){
  const uid=G.players[i].uid;skipAsk=null;
@@ -542,7 +556,7 @@ function settle(g){ // move past everything the table would wait for from player
   const free=t=>shuffle(g.grid.L.map((_,x)=>x).filter(x=>!t.includes(x)))[0],l=free(g.taken.L),n=free(g.taken.N);
   g.taken.L.push(l);g.taken.N.push(n);g.picks[i]={l,n};p.chispas=[g.grid.L[l],g.grid.Nn[n]]});
  if(g.phase==='cards'){
-  P.forEach(p=>{if(!gone(p))return;p.ready=true;if(!p.swapped){p.swapped=true;p.swapNote=T('se quedó con sus cartas','kept their cards')}});
+  P.forEach(p=>{if(!gone(p))return;p.ready=true;if(!p.swapped){p.swapped=true;p.swapNote=T('se quedó con sus cartas','kept their cards','ficou com as suas cartas')}});
   if(P.every(p=>p.human?p.ready:p.swapped))beginRounds(g);
  }
  while(g.phase==='round'&&gone(P[g.order[g.turn]])){P[g.order[g.turn]].parts.push({syn:'',text:'',skip:true});passTurn(g)}
@@ -580,7 +594,7 @@ async function createRoom(){
  const name=($('pname').value.trim()).slice(0,40);
  if(!name){needName();return}
  try{localStorage.setItem('ccm-name',name)}catch(e){}
- netBusy=true;say(T('Abriendo la sala…','Opening the room…'),'mCreate');
+ netBusy=true;say(T('Abriendo la sala…','Opening the room…','Abrindo a sala…'),'mCreate');
  try{
   await limit(ensureAuth(),20000);
   let code=null,state=null;
@@ -590,7 +604,7 @@ async function createRoom(){
    const {error}=await SB().from('rooms').insert({code:c,host_id:UID,state,version:0});
    if(!error)code=c;else if(error.code!=='23505')throw error; // 23505 = that code already exists: try another
   }
-  if(!code)throw {message:T('No encontré un código libre. Intenta otra vez.','Could not find a free code. Try again.')};
+  if(!code)throw {message:T('No encontré un código libre. Intenta otra vez.','Could not find a free code. Try again.','Não encontrei um código livre. Tente outra vez.')};
   const {error:e2}=await SB().from('players').insert({room_code:code,user_id:UID,name});if(e2)throw e2;
   await enterRoom(code,state,0);
  }catch(e){netErr(e)}
@@ -600,25 +614,25 @@ async function joinRoom(){
  const name=($('pname').value.trim()).slice(0,40);
  const code=($('jcode').value||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
  if(!name){needName();return}
- if(code.length!==4){say(T('El código de la sala tiene 4 letras.','The room code has 4 letters.'),'jcode',true);return}
+ if(code.length!==4){say(T('El código de la sala tiene 4 letras.','The room code has 4 letters.','O código da sala tem 4 letras.'),'jcode',true);return}
  try{localStorage.setItem('ccm-name',name)}catch(e){}
- netBusy=true;say(T('Buscando la sala…','Looking for the room…'),'mJoin');
+ netBusy=true;say(T('Buscando la sala…','Looking for the room…','Procurando a sala…'),'mJoin');
  try{
   await limit(ensureAuth(),20000);
   const {error:e1}=await SB().from('players').upsert({room_code:code,user_id:UID,name},{onConflict:'room_code,user_id'});
-  if(e1){if(e1.code==='23503')throw {message:T(`No existe la sala ${code}. Revisa el código.`,`Room ${code} does not exist. Check the code.`)};throw e1}
+  if(e1){if(e1.code==='23503')throw {message:T(`No existe la sala ${code}. Revisa el código.`,`Room ${code} does not exist. Check the code.`,`A sala ${code} não existe. Confira o código.`)};throw e1}
   const {data:room,error:e2}=await SB().from('rooms').select('state,version').eq('code',code).maybeSingle();
   if(e2)throw e2;
-  if(!room)throw {message:T(`No existe la sala ${code}. Revisa el código.`,`Room ${code} does not exist. Check the code.`)};
+  if(!room)throw {message:T(`No existe la sala ${code}. Revisa el código.`,`Room ${code} does not exist. Check the code.`,`A sala ${code} não existe. Confira o código.`)};
   const st=room.state;
   if(!st.players.some(p=>p.uid===UID)){
-   if(st.phase!=='lobby')throw {message:T('Esa partida ya empezó. Pide que abran otra sala.','That game has already started. Ask for a new room.')};
-   if(st.players.length>=6)throw {message:T('La mesa está llena (6 jugadores).','The table is full (6 players).')};
+   if(st.phase!=='lobby')throw {message:T('Esa partida ya empezó. Pide que abran otra sala.','That game has already started. Ask for a new room.','Essa partida já começou. Peça que abram outra sala.')};
+   if(st.players.length>=6)throw {message:T('La mesa está llena (6 jugadores).','The table is full (6 players).','A mesa está cheia (6 jogadores).')};
   }
   await enterRoom(code,st,room.version);
   if(human()<0){
    const ok=await act(g=>{if(g.phase!=='lobby'||g.players.length>=6||g.players.some(p=>p.uid===UID))return false;g.players.push(newPlayer(name,UID))});
-   if(!ok&&human()<0){leaveRoom();menu='friends';render();$('msg').textContent=T('No pude sentarte en esa mesa.','Could not seat you at that table.')}
+   if(!ok&&human()<0){leaveRoom();menu='friends';render();$('msg').textContent=T('No pude sentarte en esa mesa.','Could not seat you at that table.','Não consegui colocar você nessa mesa.')}
   }
  }catch(e){netErr(e)}
  netBusy=false;
@@ -640,58 +654,58 @@ function leaveRoom(){
 }
 /* ---------- opening screen: choose how to play ---------- */
 const seats=cs=>`<svg viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="17" fill="#1f9a4a" stroke="#1d1a17" stroke-width="3"/>${cs.map((c,i)=>{const a=(i/cs.length)*2*Math.PI-Math.PI/2;return `<circle cx="${34+25*Math.cos(a)}" cy="${34+25*Math.sin(a)}" r="7.5" fill="${c}" stroke="#1d1a17" stroke-width="3"/>`}).join('')}</svg>`;
-const heroHtml=()=>`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.')}</figcaption></figure>`;
+const heroHtml=()=>`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book','Ilustração: uma menina de cabelo enorme e verde escreve num livro aberto')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.','Se você já sonhou em ser poeta, artista ou escritor, este jogo é para você.')}</figcaption></figure>`;
 function renderChooser(a){
- const friends=`${seats(['#e2231a','#2a7de1','#ff8a1f','#8a4fd8','#ff4f8b'])}<span><b>${T('Con amigos, en línea','With friends, online')}</b>${T('Cada quien desde su teléfono. Abre una sala o entra con un código.','Everyone on their own phone. Open a room or join with a code.')}</span>`;
- const solo=`${seats(['#e2231a','#2a7de1'])}<span><b>${T('Solo/a, con Claude','Solo, with Claude')}</b>${T('Claude juega las otras voces de la mesa. Puede pedirte entrar con una cuenta de Claude.','Claude plays the other voices at the table. It may ask you to sign in to a Claude account.')}</span>`;
- a.innerHTML=`<div class="choose">${heroHtml()}<h2>${T('¿Cómo quieres jugar?','How do you want to play?')}</h2><div class="modes">
+ const friends=`${seats(['#e2231a','#2a7de1','#ff8a1f','#8a4fd8','#ff4f8b'])}<span><b>${T('Con amigos, en línea','With friends, online','Com amigos, online')}</b>${T('Cada quien desde su teléfono. Abre una sala o entra con un código.','Everyone on their own phone. Open a room or join with a code.','Cada um no seu celular. Abra uma sala ou entre com um código.')}</span>`;
+ const solo=`${seats(['#e2231a','#2a7de1'])}<span><b>${T('Solo/a, con Claude','Solo, with Claude','Só você e o Claude')}</b>${T('Claude juega las otras voces de la mesa. Puede pedirte entrar con una cuenta de Claude.','Claude plays the other voices at the table. It may ask you to sign in to a Claude account.','O Claude faz as outras vozes da mesa. Pode pedir que você entre com uma conta do Claude.')}</span>`;
+ a.innerHTML=`<div class="choose">${heroHtml()}<h2>${T('¿Cómo quieres jugar?','How do you want to play?','Como você quer jogar?')}</h2><div class="modes">
  <button class="mode" id="mFriends">${friends}</button>
  ${sample?`<button class="mode alt" id="mLocal">${solo}</button>`:`<a class="mode alt" href="${SOLO_URL}#solo-${LANG}" target="_blank" rel="noopener">${solo}</a>`}
- <button class="mode alt" id="toPlen"><svg viewBox="0 0 68 68" aria-hidden="true"><path d="M34 18C26 11 15 11 7 14v38c8-3 19-3 27 4 8-7 19-7 27-4V14c-8-3-19-3-27 4z" fill="#ffcf2e" stroke="#1d1a17" stroke-width="3" stroke-linejoin="round"/><path d="M34 18v38M14 24c5-1 9 0 13 2M14 33c5-1 9 0 13 2M54 24c-5-1-9 0-13 2M54 33c-5-1-9 0-13 2" fill="none" stroke="#1d1a17" stroke-width="3" stroke-linecap="round"/></svg><span><b>${T('La Plenaria','The Plenary')}</b>${T('Lee los cuentos que ganaron en cada mesa.','Read the stories that won at each table.')}</span></button>
+ <button class="mode alt" id="toPlen"><svg viewBox="0 0 68 68" aria-hidden="true"><path d="M34 18C26 11 15 11 7 14v38c8-3 19-3 27 4 8-7 19-7 27-4V14c-8-3-19-3-27 4z" fill="#ffcf2e" stroke="#1d1a17" stroke-width="3" stroke-linejoin="round"/><path d="M34 18v38M14 24c5-1 9 0 13 2M14 33c5-1 9 0 13 2M54 24c-5-1-9 0-13 2M54 33c-5-1-9 0-13 2" fill="none" stroke="#1d1a17" stroke-width="3" stroke-linecap="round"/></svg><span><b>${T('La Plenaria','The Plenary','A Plenária')}</b>${T('Lee los cuentos que ganaron en cada mesa.','Read the stories that won at each table.','Leia os contos que venceram em cada mesa.')}</span></button>
  </div></div>`;
  $('steps').classList.add('hide');
 }
 function renderMenu(a){
  const q=urlRoom();
- a.innerHTML=`${heroHtml()}<h2>${T('Con amigos, en línea','With friends, online')}</h2>
- <label for="pname">${T('Tu nombre','Your name')}</label><input id="pname" value="${esc(myName())}" maxlength="40" autocomplete="nickname">
- ${q?'':`<div class="row"><button id="mCreate">${T('Crear sala','Create a room')}</button></div>`}
- <p class="orLine">${q?T('Te invitaron a la sala','You were invited to room'):T('¿Te invitaron?','Were you invited?')}</p>
- <label for="jcode">${T('Código de la sala (4 letras)','Room code (4 letters)')}</label><input id="jcode" class="codeIn" maxlength="4" value="${esc(q.toUpperCase())}" autocomplete="off" autocapitalize="characters">
- <div class="row"><button id="mJoin" class="${q?'':'ghost'}">${T('Unirse a la sala','Join the room')}</button>${q?`<button class="ghost" id="mCreate">${T('Mejor crear otra sala','Create another room instead')}</button>`:''}</div>
+ a.innerHTML=`${heroHtml()}<h2>${T('Con amigos, en línea','With friends, online','Com amigos, online')}</h2>
+ <label for="pname">${T('Tu nombre','Your name','Seu nome')}</label><input id="pname" value="${esc(myName())}" maxlength="40" autocomplete="nickname">
+ ${q?'':`<div class="row"><button id="mCreate">${T('Crear sala','Create a room','Criar sala')}</button></div>`}
+ <p class="orLine">${q?T('Te invitaron a la sala','You were invited to room','Convidaram você para a sala'):T('¿Te invitaron?','Were you invited?','Recebeu um convite?')}</p>
+ <label for="jcode">${T('Código de la sala (4 letras)','Room code (4 letters)','Código da sala (4 letras)')}</label><input id="jcode" class="codeIn" maxlength="4" value="${esc(q.toUpperCase())}" autocomplete="off" autocapitalize="characters">
+ <div class="row"><button id="mJoin" class="${q?'':'ghost'}">${T('Unirse a la sala','Join the room','Entrar na sala')}</button>${q?`<button class="ghost" id="mCreate">${T('Mejor crear otra sala','Create another room instead','Prefiro criar outra sala')}</button>`:''}</div>
  <p class="note" id="msg" role="status"></p>
- <div class="row" style="margin-top:18px"><button class="ghost" id="toHome">${T('Volver','Back')}</button>${sample?'':`<button class="ghost" id="mLocal">${T('Practicar en este teléfono (tú escribes todas las voces)','Practice on this phone (you write every voice)')}</button>`}</div>`;
+ <div class="row" style="margin-top:18px"><button class="ghost" id="toHome">${T('Volver','Back','Voltar')}</button>${sample?'':`<button class="ghost" id="mLocal">${T('Practicar en este teléfono (tú escribes todas las voces)','Practice on this phone (you write every voice)','Praticar neste celular (você escreve todas as vozes)')}</button>`}</div>`;
 }
 function renderLobby(a){
  const me=human(),mine=G.players[me]||{nouns:[]},host=G.players.find(p=>p.uid===G.host);
  const humans=G.players.filter(p=>p.human&&!p.away);
  const ready=humans.every(p=>p.nouns.length>=3)&&humans.length+nClaudeSel>=2;
- a.innerHTML=`<h2>${T('Sala','Room')}</h2><div class="roomCode" aria-label="${T('Código','Code')}">${esc(ONLINE.code)}</div>
- <p class="note">${T('Comparte el código o el enlace con quien quieras invitar.','Share the code or the link with whoever you want to invite.')}</p>
- <div class="row"><button id="waBtn">${T('Enviar por WhatsApp','Send by WhatsApp')}</button><button class="ghost" id="copyLink">${T('Copiar enlace','Copy link')}</button></div>
- <h3 style="margin-top:14px">${T('En la mesa','At the table')}</h3>
- <ul class="who">${humans.map(p=>`<li><span class="dot ${HERE.has(p.uid)?'on':''}"></span><b>${esc(p.name)}</b>${p.uid===G.host?` <span class="note">(${T('abrió la sala','opened the room')})</span>`:''} <span class="note">· ${p.nouns.length>=3?T('listo','ready'):T('escribiendo sus sustantivos…','writing their nouns…')}</span></li>`).join('')}</ul>
- <label for="lnouns">${T('Tus sustantivos (3 o 4, concretos, separados por comas)','Your nouns (3 or 4, concrete, separated by commas)')}</label>
- <input id="lnouns" value="${esc(mine.nouns.join(', '))}" placeholder="${T('perro, casa, bruja, poeta','dog, house, witch, poet')}" maxlength="200">
- <div class="row"><button class="${mine.nouns.length>=3?'ghost':''}" id="saveNouns">${mine.nouns.length>=3?T('Cambiar mis sustantivos','Change my nouns'):T('Listo','Ready')}</button></div>
- ${isHost()?`<label for="lnc">${T('Voces de Claude (opcional)','Claude voices (optional)')}</label><select id="lnc">${[0,1,2,3].map(n=>`<option value="${n}" ${n===nClaudeSel?'selected':''}>${n===0?T('Ninguna','None'):n}</option>`).join('')}</select>
- ${sample?'':`<p class="note">${T('En esta web Claude no está conectado: si agregas voces de Claude, tú escribirás sus turnos.','Claude is not connected on this website: if you add Claude voices, you will write their turns.')}</p>`}
- <div class="row"><button id="startOnline" ${ready?'':'disabled'}>${T('Empezar el juego','Start the game')}</button></div>
- <p class="note">${ready?'':T('Para empezar: al menos dos jugadores, y todos con sus sustantivos.','To start: at least two players, all with their nouns.')}</p>`
- :`<p class="note">${T(`Esperando a que ${esc(host?host.name:'')} empiece el juego…`,`Waiting for ${esc(host?host.name:'')} to start the game…`)}</p>`}
+ a.innerHTML=`<h2>${T('Sala','Room','Sala')}</h2><div class="roomCode" aria-label="${T('Código','Code','Código')}">${esc(ONLINE.code)}</div>
+ <p class="note">${T('Comparte el código o el enlace con quien quieras invitar.','Share the code or the link with whoever you want to invite.','Mande o código ou o link para quem você quiser convidar.')}</p>
+ <div class="row"><button id="waBtn">${T('Enviar por WhatsApp','Send by WhatsApp','Enviar pelo WhatsApp')}</button><button class="ghost" id="copyLink">${T('Copiar enlace','Copy link','Copiar link')}</button></div>
+ <h3 style="margin-top:14px">${T('En la mesa','At the table','Na mesa')}</h3>
+ <ul class="who">${humans.map(p=>`<li><span class="dot ${HERE.has(p.uid)?'on':''}"></span><b>${esc(p.name)}</b>${p.uid===G.host?` <span class="note">(${T('abrió la sala','opened the room','abriu a sala')})</span>`:''} <span class="note">· ${p.nouns.length>=3?T('listo','ready','tudo pronto'):T('escribiendo sus sustantivos…','writing their nouns…','escrevendo seus substantivos…')}</span></li>`).join('')}</ul>
+ <label for="lnouns">${T('Tus sustantivos (3 o 4, concretos, separados por comas)','Your nouns (3 or 4, concrete, separated by commas)','Seus substantivos (3 ou 4, concretos, separados por vírgulas)')}</label>
+ <input id="lnouns" value="${esc(mine.nouns.join(', '))}" placeholder="${T('perro, casa, bruja, poeta','dog, house, witch, poet','cachorro, casa, bruxa, poeta')}" maxlength="200">
+ <div class="row"><button class="${mine.nouns.length>=3?'ghost':''}" id="saveNouns">${mine.nouns.length>=3?T('Cambiar mis sustantivos','Change my nouns','Trocar meus substantivos'):T('Listo','Ready','Pronto')}</button></div>
+ ${isHost()?`<label for="lnc">${T('Voces de Claude (opcional)','Claude voices (optional)','Vozes do Claude (opcional)')}</label><select id="lnc">${[0,1,2,3].map(n=>`<option value="${n}" ${n===nClaudeSel?'selected':''}>${n===0?T('Ninguna','None','Nenhuma'):n}</option>`).join('')}</select>
+ ${sample?'':`<p class="note">${T('En esta web Claude no está conectado: si agregas voces de Claude, tú escribirás sus turnos.','Claude is not connected on this website: if you add Claude voices, you will write their turns.','Neste site o Claude não está conectado: se você acrescentar vozes do Claude, é você quem escreve a vez delas.')}</p>`}
+ <div class="row"><button id="startOnline" ${ready?'':'disabled'}>${T('Empezar el juego','Start the game','Começar o jogo')}</button></div>
+ <p class="note">${ready?'':T('Para empezar: al menos dos jugadores, y todos con sus sustantivos.','To start: at least two players, all with their nouns.','Para começar: pelo menos dois jogadores, todos com seus substantivos.')}</p>`
+ :`<p class="note">${T(`Esperando a que ${esc(host?host.name:'')} empiece el juego…`,`Waiting for ${esc(host?host.name:'')} to start the game…`,`Esperando ${esc(host?host.name:'')} começar o jogo…`)}</p>`}
  <p class="note" id="msg" role="status"></p>`;
 }
-function shareText(){return T(`Te invito a jugar Creando Cuentos Maravillosos conmigo. Sala ${ONLINE.code}`,`Join me to play Creando Cuentos Maravillosos. Room ${ONLINE.code}`)+`\n\n👉 ${T('Entrar a la mesa','Join the table')}\n${roomLink(ONLINE.code)}`}
+function shareText(){return T(`Te invito a jugar Creando Cuentos Maravillosos conmigo. Sala ${ONLINE.code}`,`Join me to play Creando Cuentos Maravillosos. Room ${ONLINE.code}`,`Vem jogar Creando Cuentos Maravillosos comigo! Sala ${ONLINE.code}`)+`\n\n👉 ${T('Entrar a la mesa','Join the table','Entrar na mesa')}\n${roomLink(ONLINE.code)}`}
 /* Builds the sparks grid from everyone's nouns (same as the single-phone game). */
 function buildGrid(g,got){
  const used=new Set(g.players.flatMap(p=>p.nouns));
  g.players.filter(p=>!p.human).forEach((p,i)=>{
   let l=(got&&Array.isArray(got[i])?got[i]:[]).map(s=>String(s).trim().toLowerCase()).filter(s=>s&&s.length<30&&!used.has(s)).slice(0,4);
-  for(const b of shuffle(LANG==='en'?BANK_EN:BANK)){if(l.length>=4)break;if(!used.has(b)&&!l.includes(b))l.push(b)}
+  for(const b of shuffle(T(BANK,BANK_EN,BANK_PT))){if(l.length>=4)break;if(!used.has(b)&&!l.includes(b))l.push(b)}
   l.forEach(s=>used.add(s));p.nouns=l;
  });
  let all=shuffle(g.players.flatMap(p=>p.nouns));
- const BK=LANG==='en'?BANK_EN:BANK;for(const b of shuffle(BK)){if(all.length>=14)break;if(!all.includes(b))all.push(b)}
+ const BK=T(BANK,BANK_EN,BANK_PT);for(const b of shuffle(BK)){if(all.length>=14)break;if(!all.includes(b))all.push(b)}
  if(all.length%2)all.push(shuffle(BK.filter(b=>!all.includes(b)))[0]);
  const h=all.length/2;
  g.grid={L:all.slice(0,h),Nn:all.slice(h)};g.taken={L:[],N:[]};g.picks={};
@@ -704,12 +718,12 @@ function buildGrid(g,got){
 async function startOnline(){
  const nc=nClaudeSel,b=$('startOnline');if(b)b.disabled=true;
  let got=null;
- if(nc&&sample){if($('msg'))$('msg').textContent=T('Las voces de Claude están pensando sus sustantivos…','The Claude voices are thinking of their nouns…');
-  try{const r=await ask(`Juego de cuentos. Cada uno de estos ${nc} jugadores debe aportar 4 sustantivos concretos y no abstractos ${T('en español (personas, animales, objetos, lugares; por ejemplo perro, casa, bruja, poeta)','EN INGLÉS / in English (people, animals, objects, places; e.g. dog, house, witch, poet)')}, variados y que no estén en esta lista: ${G.players.flatMap(p=>p.nouns).join(', ')}. Responde solo con JSON: {"players":[["s1","s2","s3","s4"], ...]} con ${nc} listas.`,'quick');got=r.players}catch(e){}}
+ if(nc&&sample){if($('msg'))$('msg').textContent=T('Las voces de Claude están pensando sus sustantivos…','The Claude voices are thinking of their nouns…','As vozes do Claude estão pensando nos seus substantivos…');
+  try{const r=await ask(`Juego de cuentos. Cada uno de estos ${nc} jugadores debe aportar 4 sustantivos concretos y no abstractos ${T('en español (personas, animales, objetos, lugares; por ejemplo perro, casa, bruja, poeta)','EN INGLÉS / in English (people, animals, objects, places; e.g. dog, house, witch, poet)','EN PORTUGUÉS DE BRASIL / em português do Brasil (pessoas, animais, objetos, lugares; por exemplo cachorro, casa, bruxa, poeta)')}, variados y que no estén en esta lista: ${G.players.flatMap(p=>p.nouns).join(', ')}. Responde solo con JSON: {"players":[["s1","s2","s3","s4"], ...]} con ${nc} listas.`,'quick');got=r.players}catch(e){}}
  const ok=await act(g=>{
   if(g.phase!=='lobby')return false;
   const hs=g.players.filter(p=>p.human&&!p.away);if(!hs.every(p=>p.nouns.length>=3)||hs.length+nc<2)return false;
-  g.players=hs;for(let i=0;i<nc;i++)g.players.push({name:(LANG==='en'?VOICES_EN:VOICES)[i],human:false,nouns:[],chispas:[],cards:[],parts:[],swapped:false});
+  g.players=hs;for(let i=0;i<nc;i++)g.players.push({name:T(VOICES,VOICES_EN,VOICES_PT)[i],human:false,nouns:[],chispas:[],cards:[],parts:[],swapped:false});
   g.lang=LANG;g.phase='chispas';g.round=0;g.turn=0;g.order=[];g.coin=null;g.votes={};g.paused=false;
   g.gid=Date.now().toString(36)+Math.random().toString(36).slice(2,8);g.winner=null;g.tied=false;g.sent=null; // gid: each game sends one story to the plenary
   buildGrid(g,got);
@@ -728,7 +742,7 @@ async function ask(prompt,tier){
  if(!sample)throw {code:'no_sample'};
  return await sample.json(prompt,{modelTier:tier||'default'});
 }
-const styleTxt=()=>LANG==='en'?'Write in English (all output text in English), in the voice of an oral tale told aloud in a workshop: simple, concrete, surprising, with vivid images. No titles or markdown.':'Escribe en español, con voz de cuento oral contado en voz alta en un taller: sencilla, concreta, sorprendente, con imágenes vivas. Sin títulos ni markdown.';
+const styleTxt=()=>LANG==='en'?'Write in English (all output text in English), in the voice of an oral tale told aloud in a workshop: simple, concrete, surprising, with vivid images. No titles or markdown.':LANG==='pt'?'Escribe en portugués de Brasil (todo el texto de salida en portugués natural, no traducido del español), con voz de cuento oral contado en voz alta en un taller: sencilla, concreta, sorprendente, con imágenes vivas. Sin títulos ni markdown.':'Escribe en español, con voz de cuento oral contado en voz alta en un taller: sencilla, concreta, sorprendente, con imágenes vivas. Sin títulos ni markdown.';
 
 /* ---------- phases ---------- */
 /* Re-drawing the screen must not erase what someone is typing (a friend's move redraws it). */
@@ -747,7 +761,7 @@ function render(){
 function renderScreen(){
  const away=showGal||!!PL.view;recSync();drawSign();
  $('galView').classList.toggle('hide',!showGal);$('plenView').classList.toggle('hide',!PL.view);$('gameView').classList.toggle('hide',away);$('table').classList.toggle('hide',away);$('steps').classList.toggle('hide',away);
- $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.8 · elige cómo jugar','Prototype v2.8 · choose how to play');document.documentElement.lang=LANG;
+ $('galBtn').textContent=away?T('Volver al juego','Back to the game','Voltar ao jogo'):T('Taller de cartas','Card workshop','Oficina de cartas');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room','Sair da sala'):T('Nueva partida','New game','Nova partida');$('newBtn').classList.toggle('hide',!G);$('langSel').value=LANG;$('pauseBtn').textContent=T('Pausa','Pause','Pausa');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen','Sair da tela cheia'):T('Pantalla completa','Full screen','Tela cheia');$('subT').textContent=T('Prototipo v2.8 · elige cómo jugar','Prototype v2.8 · choose how to play','Protótipo v2.8 · escolha como jogar');document.documentElement.lang=LANG;
  if(PL.view)return; // the plenary draws itself (drawPlen), so a change at the table never erases what you are writing
  if(showGal){renderGallery();return}
  drawSteps();drawTable();
@@ -757,13 +771,13 @@ function renderScreen(){
  if(ph==='setup'&&(menu==='friends'||(menu==='home'&&urlRoom())))renderMenu(a);
  else if(ph==='setup'&&menu==='home')renderChooser(a);
  else if(ph==='lobby')renderLobby(a);
- else if(ph==='setup')a.innerHTML=`${heroHtml()}<h2>${T('La mesa','The table')}</h2>
-  <label for="pname">${T('Tu nombre','Your name')}</label><input id="pname" value="${esc(myName())}" maxlength="40">
-  <label for="nC">${T('¿Cuántas voces de Claude en la mesa?','How many Claude voices at the table?')}</label>
-  <select id="nC"><option value="1">1 (${T('dos jugadores','two players')})</option><option value="2" selected>2 (${T('tres jugadores','three players')})</option><option value="3">3 (${T('cuatro jugadores','four players')})</option><option value="4">4 (${T('cinco jugadores','five players')})</option></select>
-  <label for="nouns">${T('Tus sustantivos (3 o 4, concretos, separados por comas)','Your nouns (3 or 4, concrete, separated by commas)')}</label>
-  <input id="nouns" placeholder="${T('perro, casa, bruja, poeta','dog, house, witch, poet')}" maxlength="200">
-  <div class="row"><button id="go">${T('Sentarse a la mesa','Sit at the table')}</button><button class="ghost" id="toHome">${T('Volver','Back')}</button></div><p class="note ${sample?'hide':''}">${T('Las voces de Claude solo hablan dentro de la app de Claude. En esta web, si Claude no responde, tú escribes sus turnos.','The Claude voices only speak inside the Claude app. On this website, if Claude does not answer, you write their turns.')}</p><p class="note" id="msg"></p>`;
+ else if(ph==='setup')a.innerHTML=`${heroHtml()}<h2>${T('La mesa','The table','A mesa')}</h2>
+  <label for="pname">${T('Tu nombre','Your name','Seu nome')}</label><input id="pname" value="${esc(myName())}" maxlength="40">
+  <label for="nC">${T('¿Cuántas voces de Claude en la mesa?','How many Claude voices at the table?','Quantas vozes do Claude na mesa?')}</label>
+  <select id="nC"><option value="1">1 (${T('dos jugadores','two players','dois jogadores')})</option><option value="2" selected>2 (${T('tres jugadores','three players','três jogadores')})</option><option value="3">3 (${T('cuatro jugadores','four players','quatro jogadores')})</option><option value="4">4 (${T('cinco jugadores','five players','cinco jogadores')})</option></select>
+  <label for="nouns">${T('Tus sustantivos (3 o 4, concretos, separados por comas)','Your nouns (3 or 4, concrete, separated by commas)','Seus substantivos (3 ou 4, concretos, separados por vírgulas)')}</label>
+  <input id="nouns" placeholder="${T('perro, casa, bruja, poeta','dog, house, witch, poet','cachorro, casa, bruxa, poeta')}" maxlength="200">
+  <div class="row"><button id="go">${T('Sentarse a la mesa','Sit at the table','Sentar à mesa')}</button><button class="ghost" id="toHome">${T('Volver','Back','Voltar')}</button></div><p class="note ${sample?'hide':''}">${T('Las voces de Claude solo hablan dentro de la app de Claude. En esta web, si Claude no responde, tú escribes sus turnos.','The Claude voices only speak inside the Claude app. On this website, if Claude does not answer, you write their turns.','As vozes do Claude só falam dentro do app do Claude. Neste site, se o Claude não responder, é você quem escreve a vez delas.')}</p><p class="note" id="msg"></p>`;
  else if(ph==='chispas')renderChispas(a);
  else if(ph==='cards')renderCards(a);
  else if(ph==='round')renderRound(a);
@@ -775,24 +789,24 @@ function renderScreen(){
 }
 
 async function startGame(){
- const name=($('pname').value.trim()||T('Tú','You')).slice(0,40);
+ const name=($('pname').value.trim()||T('Tú','You','Você')).slice(0,40);
  const nouns=$('nouns').value.split(/[,;\n]+/).map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,4);
- if(nouns.length<3){$('msg').textContent=T('Escribe al menos tres sustantivos concretos.','Write at least three concrete nouns.');return}
+ if(nouns.length<3){$('msg').textContent=T('Escribe al menos tres sustantivos concretos.','Write at least three concrete nouns.','Escreva pelo menos três substantivos concretos.');return}
  const nc=+$('nC').value;
  const players=[{name,human:true,nouns,chispas:[],cards:[],parts:[],swapped:false}];
- for(let i=0;i<nc;i++)players.push({name:(LANG==='en'?VOICES_EN:VOICES)[i],human:false,nouns:[],chispas:[],cards:[],parts:[],swapped:false});
+ for(let i=0;i<nc;i++)players.push({name:T(VOICES,VOICES_EN,VOICES_PT)[i],human:false,nouns:[],chispas:[],cards:[],parts:[],swapped:false});
  G={lang:LANG,phase:'chispas',players,round:0,turn:0,order:[],grid:null,picks:{},coin:null,votes:{}};
- $('go').disabled=true;$('msg').textContent=T('Las voces de Claude están pensando sus sustantivos…','The Claude voices are thinking of their nouns…');
+ $('go').disabled=true;$('msg').textContent=T('Las voces de Claude están pensando sus sustantivos…','The Claude voices are thinking of their nouns…','As vozes do Claude estão pensando nos seus substantivos…');
  let got=null;
- try{const r=await ask(`Juego de cuentos. Cada uno de estos ${nc} jugadores debe aportar 4 sustantivos concretos y no abstractos ${T('en español (personas, animales, objetos, lugares; por ejemplo perro, casa, bruja, poeta)','EN INGLÉS / in English (people, animals, objects, places; e.g. dog, house, witch, poet)')}, variados y que no estén en esta lista: ${nouns.join(', ')}. Responde solo con JSON: {"players":[["s1","s2","s3","s4"], ...]} con ${nc} listas.`,'quick');got=r.players}catch(e){}
+ try{const r=await ask(`Juego de cuentos. Cada uno de estos ${nc} jugadores debe aportar 4 sustantivos concretos y no abstractos ${T('en español (personas, animales, objetos, lugares; por ejemplo perro, casa, bruja, poeta)','EN INGLÉS / in English (people, animals, objects, places; e.g. dog, house, witch, poet)','EN PORTUGUÉS DE BRASIL / em português do Brasil (pessoas, animais, objetos, lugares; por exemplo cachorro, casa, bruxa, poeta)')}, variados y que no estén en esta lista: ${nouns.join(', ')}. Responde solo con JSON: {"players":[["s1","s2","s3","s4"], ...]} con ${nc} listas.`,'quick');got=r.players}catch(e){}
  const used=new Set(nouns);
  players.slice(1).forEach((p,i)=>{
   let l=(got&&Array.isArray(got[i])?got[i]:[]).map(s=>String(s).trim().toLowerCase()).filter(s=>s&&s.length<30&&!used.has(s)).slice(0,4);
-  for(const b of shuffle(LANG==='en'?BANK_EN:BANK)){if(l.length>=4)break;if(!used.has(b)&&!l.includes(b))l.push(b)}
+  for(const b of shuffle(T(BANK,BANK_EN,BANK_PT))){if(l.length>=4)break;if(!used.has(b)&&!l.includes(b))l.push(b)}
   l.forEach(s=>used.add(s));p.nouns=l;
  });
  let all=shuffle(players.flatMap(p=>p.nouns));
- const BK=LANG==='en'?BANK_EN:BANK;for(const b of shuffle(BK)){if(all.length>=14)break;if(!all.includes(b))all.push(b)}
+ const BK=T(BANK,BANK_EN,BANK_PT);for(const b of shuffle(BK)){if(all.length>=14)break;if(!all.includes(b))all.push(b)}
  if(all.length%2)all.push(shuffle(BK.filter(b=>!all.includes(b)))[0]);
  const h=all.length/2;
  G.grid={L:all.slice(0,h),Nn:all.slice(h)};
@@ -816,10 +830,10 @@ function renderChispas(a){
   const sel=!mine&&pick[col==='L'?'l':'n']===x;
   return `<button class="slot ${tk.includes(x)&&!isMine?'taken':''} ${isMine||sel?'mine':''} ${open?'open':''}" data-col="${col}" data-x="${x}" ${tk.includes(x)||mine?'disabled':''}>${label}${open?' · '+esc(word):''}</button>`;
  };
- a.innerHTML=`<h2>${T('Las chispas','The sparks')}</h2><p class="note">${ONLINE?T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las casillas grises ya las pidió alguien. Pide una letra y un número.','All the nouns at the table are hidden in two columns. Grey squares are already taken. Ask for a letter and a number.'):T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las voces de Claude ya pidieron los suyos (en gris). Pide una letra y un número.','All the nouns at the table are hidden in two columns. The Claude voices already asked for theirs (in grey). Ask for a letter and a number.')}</p>
- <div class="grid2"><div class="col"><b>${T('Letras','Letters')}</b><div class="slots">${[...Array(h).keys()].map(x=>slot('L',x)).join('')}</div></div>
- <div class="col"><b>${T('Números','Numbers')}</b><div class="slots">${[...Array(h).keys()].map(x=>slot('N',x)).join('')}</div></div></div>
- ${mine?`<p>${T('Tus chispas','Your sparks')}: <span class="chip">${esc(G.grid.L[mine.l])}</span> <span class="chip">${esc(G.grid.Nn[mine.n])}</span></p>${waitCh.length?`<p class="note">${T('Esperando las chispas de','Waiting for the sparks of')} ${waitCh.map(p=>esc(p.name)).join(', ')}…</p>`:''}<div class="row"><button id="toCards" ${waitCh.length?'disabled':''}>${T('Recibir las cartas','Get your cards')}</button></div>`:`<div class="row"><button id="takeCh" ${pick.l==null||pick.n==null?'disabled':''}>${T('Pedir','Ask for')} ${pick.l!=null?LET[pick.l]:'?'}${pick.n!=null?pick.n+1:'?'}</button></div>`}<p class="note" id="msg" role="status"></p>`;
+ a.innerHTML=`<h2>${T('Las chispas','The sparks','As faíscas')}</h2><p class="note">${ONLINE?T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las casillas grises ya las pidió alguien. Pide una letra y un número.','All the nouns at the table are hidden in two columns. Grey squares are already taken. Ask for a letter and a number.','Todos os substantivos da mesa estão escondidos em duas colunas. As casas em cinza alguém já pediu. Peça uma letra e um número.'):T('Todos los sustantivos de la mesa están escondidos en dos columnas. Las voces de Claude ya pidieron los suyos (en gris). Pide una letra y un número.','All the nouns at the table are hidden in two columns. The Claude voices already asked for theirs (in grey). Ask for a letter and a number.','Todos os substantivos da mesa estão escondidos em duas colunas. As vozes do Claude já pediram os delas (em cinza). Peça uma letra e um número.')}</p>
+ <div class="grid2"><div class="col"><b>${T('Letras','Letters','Letras')}</b><div class="slots">${[...Array(h).keys()].map(x=>slot('L',x)).join('')}</div></div>
+ <div class="col"><b>${T('Números','Numbers','Números')}</b><div class="slots">${[...Array(h).keys()].map(x=>slot('N',x)).join('')}</div></div></div>
+ ${mine?`<p>${T('Tus chispas','Your sparks','Suas faíscas')}: <span class="chip">${esc(G.grid.L[mine.l])}</span> <span class="chip">${esc(G.grid.Nn[mine.n])}</span></p>${waitCh.length?`<p class="note">${T('Esperando las chispas de','Waiting for the sparks of','Esperando as faíscas de')} ${waitCh.map(p=>esc(p.name)).join(', ')}…</p>`:''}<div class="row"><button id="toCards" ${waitCh.length?'disabled':''}>${T('Recibir las cartas','Get your cards','Receber as cartas')}</button></div>`:`<div class="row"><button id="takeCh" ${pick.l==null||pick.n==null?'disabled':''}>${T('Pedir','Ask for','Pedir')} ${pick.l!=null?LET[pick.l]:'?'}${pick.n!=null?pick.n+1:'?'}</button></div>`}<p class="note" id="msg" role="status"></p>`;
 }
 async function takeChispas(){
  const me=human(),l=pick.l,n=pick.n;
@@ -828,7 +842,7 @@ async function takeChispas(){
   g.picks[me]={l,n};g.taken.L.push(l);g.taken.N.push(n);
   g.players.forEach((p,i)=>{const k=g.picks[i];if(k)p.chispas=[g.grid.L[k.l],g.grid.Nn[k.n]]});
  });
- if(!ok&&!G.picks[me]){pick={l:null,n:null};render();if($('msg'))$('msg').textContent=T('Alguien pidió esa casilla primero. Escoge otra.','Someone took that square first. Pick another.')}
+ if(!ok&&!G.picks[me]){pick={l:null,n:null};render();if($('msg'))$('msg').textContent=T('Alguien pidió esa casilla primero. Escoge otra.','Someone took that square first. Pick another.','Alguém pediu essa casa primeiro. Escolha outra.')}
 }
 async function dealCards(){
  await act(g=>{
@@ -846,7 +860,7 @@ async function claudeSwaps(){
   let idx=[];
   try{const r=await ask(`Juego de cuentos. Tienes estas chispas (imágenes para inspirar tu cuento): ${p.chispas.join(' y ')}. Tus tres cartas de función, que serán los tres momentos de tu cuento en este orden, son: ${p.cards.map((c,i)=>i+': '+cardName(c)).join('; ')}. Puedes cambiar 0, 1, 2 o 3 cartas una sola vez por cartas al azar. ¿Cuáles cambias para poder contar el mejor cuento? Cambia pocas o ninguna si ya funcionan. Responde solo con JSON: {"swap":[índices]}`,'quick');idx=(r.swap||[]).map(Number).filter(x=>x>=0&&x<3)}catch(e){}
   idx=[...new Set(idx)];
-  if(!p.traded&&!await act(g=>{const q=g.players[pi];if(g.phase!=='cards'||q.traded||q.swapped)return false;idx.forEach(k=>{q.cards[k]=g.deck.shift()});q.traded=true;q.swapNote=idx.length?T(`cambió ${idx.length}`,`traded ${idx.length}`):T('se quedó con sus cartas','kept their cards')}))continue;
+  if(!p.traded&&!await act(g=>{const q=g.players[pi];if(g.phase!=='cards'||q.traded||q.swapped)return false;idx.forEach(k=>{q.cards[k]=g.deck.shift()});q.traded=true;q.swapNote=idx.length?T(`cambió ${idx.length}`,`traded ${idx.length}`,`trocou ${idx.length}`):T('se quedó con sus cartas','kept their cards','ficou com as suas cartas')}))continue;
   const q0=G.players[pi];let ord=null;
   try{const r=await ask(`Juego de cuentos. Tus chispas: ${q0.chispas.join(' y ')}. Tus tres cartas de función: ${q0.cards.map((c,i)=>i+': '+cardName(c)).join('; ')}. Ordénalas como quieras para tu cuento: la primera será el comienzo, la segunda el medio, la tercera el final. Responde solo con JSON: {"order":[tres índices]}`,'quick');const o=(r.order||[]).map(Number);if(o.length===3&&[0,1,2].every(k=>o.includes(k)))ord=o}catch(e){}
   await act(g=>{const q=g.players[pi];if(g.phase!=='cards'||q.swapped)return false;if(ord)q.cards=ord.map(k=>q.cards[k]);q.swapped=true});
@@ -855,17 +869,17 @@ async function claudeSwaps(){
 }
 function renderCards(a){
  const me=G.players[human()];
- const others=G.players.filter((p,i)=>i!==human()).map(p=>`${esc(p.name)}: ${p.ready?T('listo','ready'):p.swapped&&ONLINE&&p.human?T('ordenando sus cartas…','arranging their cards…'):p.swapped?esc(p.swapNote||''):p.human?T('escogiendo…','choosing…'):T('pensando…','thinking…')}`).join(' · ');
- a.innerHTML=`<h2>${T('Tus tres cartas','Your three cards')}</h2><p class="note">${me.ready?T('Tus cartas están listas. El juego empieza cuando todos lo estén.','Your cards are ready. The game starts when everyone is.'):me.swapped?T('Ya cambiaste. Ahora ordénalas como quieras con las flechas: la 1ª carta es tu ronda 1, la 2ª tu ronda 2 y la 3ª el final.','You have traded. Now arrange them however you like with the arrows: card 1 is your round 1, card 2 your round 2, card 3 the ending.'):T('Toca las cartas que quieras cambiar (una, dos o tres). Solo se puede cambiar una vez.','Tap the cards you want to trade (one, two or three). You can only trade once.')}</p>
- <div class="cards big" id="myCards">${me.cards.map((c,i)=>cardHTML(c,{idx:me.swapped?null:i,cls:(me.swapped?'':'pick ')+(marked.has(i)?'marked':''),label:T(`${i+1}ª carta`,`Card ${i+1}`),draw:me.swapped,move:me.swapped&&!me.ready?i:null})).join('')}</div>
- ${me.swapped?`<p class="note">${T('¿Cómo luce para ti cada función? Dibújala antes de empezar, si quieres.','What does each function look like to you? Draw it before you start, if you like.')}</p>`:''}
- <p>${T('Tus chispas','Your sparks')}: ${me.chispas.map(c=>`<span class="chip">${esc(c)}</span>`).join(' ')}</p>
- <div class="row">${me.swapped?'':`<button id="swapBtn">${marked.size?T(`Cambiar ${marked.size}`,`Trade ${marked.size}`):T('Me quedo con estas','Keep these')}</button>`}
- ${me.swapped&&ONLINE?(me.ready?'':`<button id="toRound">${T('Mis cartas están listas','My cards are ready')}</button>`):me.swapped?`<button id="toRound" ${G.players.every(p=>p.swapped)?'':'disabled'}>${T('Cartas boca arriba: empezar','Cards face up: start')}</button>`:''}</div>
+ const others=G.players.filter((p,i)=>i!==human()).map(p=>`${esc(p.name)}: ${p.ready?T('listo','ready','tudo pronto'):p.swapped&&ONLINE&&p.human?T('ordenando sus cartas…','arranging their cards…','pondo as cartas em ordem…'):p.swapped?esc(p.swapNote||''):p.human?T('escogiendo…','choosing…','escolhendo…'):T('pensando…','thinking…','pensando…')}`).join(' · ');
+ a.innerHTML=`<h2>${T('Tus tres cartas','Your three cards','Suas três cartas')}</h2><p class="note">${me.ready?T('Tus cartas están listas. El juego empieza cuando todos lo estén.','Your cards are ready. The game starts when everyone is.','Suas cartas estão prontas. O jogo começa quando todos estiverem prontos.'):me.swapped?T('Ya cambiaste. Ahora ordénalas como quieras con las flechas: la 1ª carta es tu ronda 1, la 2ª tu ronda 2 y la 3ª el final.','You have traded. Now arrange them however you like with the arrows: card 1 is your round 1, card 2 your round 2, card 3 the ending.','Você já trocou. Agora ponha as cartas na ordem que quiser com as setas: a 1ª carta é a sua rodada 1, a 2ª é a rodada 2 e a 3ª é o final.'):T('Toca las cartas que quieras cambiar (una, dos o tres). Solo se puede cambiar una vez.','Tap the cards you want to trade (one, two or three). You can only trade once.','Toque nas cartas que quiser trocar (uma, duas ou três). Só dá para trocar uma vez.')}</p>
+ <div class="cards big" id="myCards">${me.cards.map((c,i)=>cardHTML(c,{idx:me.swapped?null:i,cls:(me.swapped?'':'pick ')+(marked.has(i)?'marked':''),label:T(`${i+1}ª carta`,`Card ${i+1}`,`${i+1}ª carta`),draw:me.swapped,move:me.swapped&&!me.ready?i:null})).join('')}</div>
+ ${me.swapped?`<p class="note">${T('¿Cómo luce para ti cada función? Dibújala antes de empezar, si quieres.','What does each function look like to you? Draw it before you start, if you like.','Como você imagina cada função? Desenhe antes de começar, se quiser.')}</p>`:''}
+ <p>${T('Tus chispas','Your sparks','Suas faíscas')}: ${me.chispas.map(c=>`<span class="chip">${esc(c)}</span>`).join(' ')}</p>
+ <div class="row">${me.swapped?'':`<button id="swapBtn">${marked.size?T(`Cambiar ${marked.size}`,`Trade ${marked.size}`,`Trocar ${marked.size}`):T('Me quedo con estas','Keep these','Fico com estas')}</button>`}
+ ${me.swapped&&ONLINE?(me.ready?'':`<button id="toRound">${T('Mis cartas están listas','My cards are ready','Minhas cartas estão prontas')}</button>`):me.swapped?`<button id="toRound" ${G.players.every(p=>p.swapped)?'':'disabled'}>${T('Cartas boca arriba: empezar','Cards face up: start','Cartas para cima: começar')}</button>`:''}</div>
  <p class="note">${others}</p>`;
 }
 async function doSwap(){const me=human(),ks=[...marked];marked=new Set();
- await act(g=>{const q=g.players[me];if(g.phase!=='cards'||q.swapped)return false;ks.forEach(k=>{q.cards[k]=g.deck.shift()});q.swapped=true;q.swapNote=ks.length?T(`cambió ${ks.length}`,`traded ${ks.length}`):T('se quedó con sus cartas','kept their cards')})}
+ await act(g=>{const q=g.players[me];if(g.phase!=='cards'||q.swapped)return false;ks.forEach(k=>{q.cards[k]=g.deck.shift()});q.swapped=true;q.swapNote=ks.length?T(`cambió ${ks.length}`,`traded ${ks.length}`,`trocou ${ks.length}`):T('se quedó con sus cartas','kept their cards','ficou com as suas cartas')})}
 function beginRounds(g){const n=g.players.length,s=Math.random()*n|0;g.order=[...Array(n).keys()].map(k=>(s+k)%n);g.phase='round';g.round=0;g.turn=0}
 async function startRounds(){
  // online each player says "ready" and the last one starts the game (settle), so nobody is cut off while ordering cards
@@ -876,17 +890,17 @@ async function startRounds(){
 function cur(){return G.players[G.order[G.turn]]}
 function renderRound(a){
  const p=cur(),r=G.round,c=cardName(p.cards[r]);
- const intro=(LANG==='en'?['Once upon a time… With your sparks in mind, tell until you reach your first function. Don\'t name it: create the situation, and stop.','From memory: a synopsis of your story so far, and go straight on to your second card.','A synopsis of what happened, and with your third card bring the story to an end.']:['Había una vez… Con tus chispas en la cabeza, cuenta hasta llegar a tu primera función. No la nombres: crea la situación, y para.','De memoria: una sinopsis de tu cuento hasta aquí, y sigue contando de corrido hasta tu segunda carta.','Sinopsis de lo que va, y con tu tercera carta concluye el cuento.'])[r];
+ const intro=(LANG==='en'?['Once upon a time… With your sparks in mind, tell until you reach your first function. Don\'t name it: create the situation, and stop.','From memory: a synopsis of your story so far, and go straight on to your second card.','A synopsis of what happened, and with your third card bring the story to an end.']:LANG==='pt'?['Era uma vez… Com as suas faíscas na cabeça, conte até chegar à sua primeira função. Não diga o nome dela: crie a situação, e pare.','De memória: uma sinopse do seu conto até aqui, e siga contando direto até a sua segunda carta.','Uma sinopse do que já aconteceu e, com a sua terceira carta, termine o conto.']:['Había una vez… Con tus chispas en la cabeza, cuenta hasta llegar a tu primera función. No la nombres: crea la situación, y para.','De memoria: una sinopsis de tu cuento hasta aquí, y sigue contando de corrido hasta tu segunda carta.','Sinopsis de lo que va, y con tu tercera carta concluye el cuento.'])[r];
  if(G.order[G.turn]===human()){
-  a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${T('tu turno','your turn')}</h2><p class="note">${intro}</p>
-  <div class="cards turn" style="grid-template-columns:${[0,1,2].map(k=>k===r?'minmax(0,1.6fr)':'minmax(0,1fr)').join(' ')}">${p.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`),draw:k===r,cls:k===r?'now':k<r?'played':'',stop:k!==r?'':r<2?T('Llega hasta aquí y para','Get this far, then stop'):T('Con esta, termina tu cuento','With this one, end your story')})).join('')}</div>
-  <p>${T('Chispas','Sparks')}: ${p.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
+  a.innerHTML=`<h2>${T('Ronda','Round','Rodada')} ${r+1}: ${T('tu turno','your turn','sua vez')}</h2><p class="note">${intro}</p>
+  <div class="cards turn" style="grid-template-columns:${[0,1,2].map(k=>k===r?'minmax(0,1.6fr)':'minmax(0,1fr)').join(' ')}">${p.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`,`${k+1}ª carta`),draw:k===r,cls:k===r?'now':k<r?'played':'',stop:k!==r?'':r<2?T('Llega hasta aquí y para','Get this far, then stop','Chegue até aqui e pare'):T('Con esta, termina tu cuento','With this one, end your story','Com esta, termine o seu conto')})).join('')}</div>
+  <p>${T('Chispas','Sparks','Faíscas')}: ${p.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
   ${recHTML()}
-  <div class="${REC?'hide':''}"><label for="txt">${r===0?T('Tu cuento','Your story'):T('Sinopsis, y sigue contando','Synopsis, and keep telling')}</label><textarea id="txt" style="min-height:${r?200:140}px" placeholder="${r===0?T('Había una vez…','Once upon a time…'):T('Hasta ahora… y entonces…','So far… and then…')}"></textarea></div>
+  <div class="${REC?'hide':''}"><label for="txt">${r===0?T('Tu cuento','Your story','Seu conto'):T('Sinopsis, y sigue contando','Synopsis, and keep telling','Sinopse, e continue contando')}</label><textarea id="txt" style="min-height:${r?200:140}px" placeholder="${r===0?T('Había una vez…','Once upon a time…','Era uma vez…'):T('Hasta ahora… y entonces…','So far… and then…','Até agora… e então…')}"></textarea></div>
   ${r===2?titleField():''}
-  <div class="row ${REC?'hide':''}"><button id="sendTurn">${T('Paso el turno','Pass the turn')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p id="turnMsg" role="status"></p><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
+  <div class="row ${REC?'hide':''}"><button id="sendTurn">${T('Paso el turno','Pass the turn','Passo a vez')}</button><button class="ghost hide mic">${T('Dictar','Dictate','Ditar')}</button></div><p id="turnMsg" role="status"></p><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…','A história está esperando por você…')}</p>`;
  }else{
-  a.innerHTML=`<h2>${T('Ronda','Round')} ${r+1}: ${esc(p.name)}</h2><p class="note">${T('Su carta','Their card')}: <b>${esc(c)}</b></p><p class="think" id="thinkMsg">${T('Está contando…','Telling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está contando en su teléfono. Su cuento aparecerá abajo cuando pase el turno.`,`${esc(p.name)} is telling it on their phone. Their story will appear below when they pass the turn.`)}</p>`:''}<div id="manual"></div>`;
+  a.innerHTML=`<h2>${T('Ronda','Round','Rodada')} ${r+1}: ${esc(p.name)}</h2><p class="note">${T('Su carta','Their card','Carta da vez')}: <b>${esc(c)}</b></p><p class="think" id="thinkMsg">${T('Está contando…','Telling…','Contando…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está contando en su teléfono. Su cuento aparecerá abajo cuando pase el turno.`,`${esc(p.name)} is telling it on their phone. Their story will appear below when they pass the turn.`,`${esc(p.name)} está contando no próprio celular. O conto vai aparecer aqui embaixo quando passar a vez.`)}</p>`:''}<div id="manual"></div>`;
  }
 }
 async function step(){
@@ -896,7 +910,7 @@ async function step(){
  const r=G.round,c=cardName(p.cards[r]);
  const sofar=p.parts.map((x,i)=>`(Ronda ${i+1}, función "${cardName(p.cards[i])}") ${x.text}`).join('\n');
  const task=[
-  `${T('Empieza con "Había una vez"','Empieza con "Once upon a time"')} y, usando tus dos chispas como imágenes, cuenta hasta llegar a tu primera función: "${c}". No nombres la función; crea la situación que la hace suceder, y para justo ahí, dejando el cuento abierto. Entre 4 y 7 frases. Deja synopsis vacío.`,
+  `${T('Empieza con "Había una vez"','Empieza con "Once upon a time"','Empieza con "Era uma vez"')} y, usando tus dos chispas como imágenes, cuenta hasta llegar a tu primera función: "${c}". No nombres la función; crea la situación que la hace suceder, y para justo ahí, dejando el cuento abierto. Entre 4 y 7 frases. Deja synopsis vacío.`,
   `Primero da una sinopsis breve (1 o 2 frases) de tu cuento hasta aquí. Luego salta a tu segunda función: "${c}". No la nombres; haz que suceda, y para. Entre 3 y 6 frases.`,
   `Primero da una sinopsis breve (1 o 2 frases) de tu cuento hasta aquí. Luego, con tu tercera función, "${c}", lleva el cuento a su conclusión. No la nombres; haz que suceda y termina el cuento. Entre 4 y 7 frases.`][r];
  const prompt=`Juegas "Creando Cuentos Maravillosos", un juego de cuentos en ronda. Eres ${p.name}. Cada jugador cuenta su propio cuento en tres turnos, guiado por tres cartas de función (en orden: ${p.cards.map(cardName).join(', ')}) y dos chispas: ${p.chispas.join(' y ')}. ${styleTxt()}
@@ -906,21 +920,21 @@ ${r===2?'Ponle también un nombre al cuento terminado, corto y con imagen. ':''}
  const tn=G.turn;
  try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};
   busy=false;commit(r===0?'':String(o.synopsis||'').trim(),t,r,tn,o.title);
- }catch(e){busy=false;manual(T(`Escribe tú el turno de ${p.name} (carta: ${c})`,`Write ${p.name}'s turn yourself (card: ${c})`),(txt,ttl)=>commit('',txt,r,tn,ttl),e,r===2)}
+ }catch(e){busy=false;manual(T(`Escribe tú el turno de ${p.name} (carta: ${c})`,`Write ${p.name}'s turn yourself (card: ${c})`,`Escreva você a vez de ${p.name} (carta: ${c})`),(txt,ttl)=>commit('',txt,r,tn,ttl),e,r===2)}
 }
 let mDraft={k:'',v:''};
 function manual(label,done,e,named){
  const m=$('manual');if(!m)return;
- if($('thinkMsg'))$('thinkMsg').textContent=T('Claude no pudo jugar este turno','Claude could not play this turn')+`${e&&e.code?' ('+e.code+')':''}.`;
- m.innerHTML=`<label for="mtxt">${esc(label)}</label><textarea id="mtxt">${mDraft.k===screenKey()?esc(mDraft.v):''}</textarea>${named?titleField():''}<div class="row"><button id="mgo">${T('Listo','Done')}</button><button class="ghost" id="mretry">${T('Reintentar con Claude','Retry with Claude')}</button></div>`;
+ if($('thinkMsg'))$('thinkMsg').textContent=T('Claude no pudo jugar este turno','Claude could not play this turn','O Claude não conseguiu jogar esta vez')+`${e&&e.code?' ('+e.code+')':''}.`;
+ m.innerHTML=`<label for="mtxt">${esc(label)}</label><textarea id="mtxt">${mDraft.k===screenKey()?esc(mDraft.v):''}</textarea>${named?titleField():''}<div class="row"><button id="mgo">${T('Listo','Done','Pronto')}</button><button class="ghost" id="mretry">${T('Reintentar con Claude','Retry with Claude','Tentar de novo com o Claude')}</button></div>`;
  $('mgo').onclick=()=>{const t=$('mtxt').value.trim();if(!t)return;const ttl=named?askTitle():'';if(ttl!==null)done(t,ttl)};
- $('mretry').onclick=()=>{m.innerHTML='';if($('thinkMsg'))$('thinkMsg').textContent=T('Está contando…','Telling…');G.phase==='retell'?retellStep():step()};
+ $('mretry').onclick=()=>{m.innerHTML='';if($('thinkMsg'))$('thinkMsg').textContent=T('Está contando…','Telling…','Contando…');G.phase==='retell'?retellStep():step()};
 }
 // The teller names the story when it is finished: at the end of round 3, and again after retelling.
-const titleField=()=>`<label for="ttl">${T('¿Cuál es el nombre de tu cuento?','What is the name of your story?')}</label><input id="ttl" maxlength="80" autocomplete="off"><p class="errLine" id="ttlMsg" role="alert"></p>`;
+const titleField=()=>`<label for="ttl">${T('¿Cuál es el nombre de tu cuento?','What is the name of your story?','Qual é o nome do seu conto?')}</label><input id="ttl" maxlength="80" autocomplete="off"><p class="errLine" id="ttlMsg" role="alert"></p>`;
 function askTitle(){ // the name written, or null after asking for it
  const v=$('ttl').value.trim();if(v)return v;
- $('ttlMsg').textContent=T('Falta el nombre del cuento.','Your story needs a name.');$('ttl').focus();return null;
+ $('ttlMsg').textContent=T('Falta el nombre del cuento.','Your story needs a name.','Falta o nome do conto.');$('ttl').focus();return null;
 }
 async function commit(syn,text,r,tn,title,audio){
  if(r==null){r=G.round;tn=G.turn}
@@ -934,10 +948,10 @@ async function commit(syn,text,r,tn,title,audio){
  return ok;
 }
 function renderCoin(a){
- a.innerHTML=`<h2>${T('Cara o sello','Heads or tails')}</h2><p class="note">${T('Cara: cada cuento pasa a la derecha. Sello: a la izquierda. Quien lo recibe se queda con sus cartas y sus chispas, y lo recuenta como suyo.','Heads: each story passes to the right. Tails: to the left. Whoever receives it takes its cards and sparks and retells it as their own.')}</p>
- <div class="coin" id="coin">${G.coin?esc(G.coin==='cara'?T('Cara','Heads'):T('Sello','Tails')):'?'}</div>
- <div class="row" style="justify-content:center">${G.coin?`<button id="toRetell">${T('A recontar','Retell')}</button>`:`<button id="flip">${T('Lanzar la moneda','Flip the coin')}</button>`}</div>
- ${G.coin?`<p class="note" style="text-align:center">${T('Los cuentos pasan a la','Stories pass to the')} ${G.coin==='cara'?T('derecha','right'):T('izquierda','left')}.</p>`:''}`;
+ a.innerHTML=`<h2>${T('Cara o sello','Heads or tails','Cara ou coroa')}</h2><p class="note">${T('Cara: cada cuento pasa a la derecha. Sello: a la izquierda. Quien lo recibe se queda con sus cartas y sus chispas, y lo recuenta como suyo.','Heads: each story passes to the right. Tails: to the left. Whoever receives it takes its cards and sparks and retells it as their own.','Cara: cada conto passa para a direita. Coroa: para a esquerda. Quem recebe o conto fica com as cartas e as faíscas dele, e conta de novo como se fosse seu.')}</p>
+ <div class="coin" id="coin">${G.coin?esc(G.coin==='cara'?T('Cara','Heads','Cara'):T('Sello','Tails','Coroa')):'?'}</div>
+ <div class="row" style="justify-content:center">${G.coin?`<button id="toRetell">${T('A recontar','Retell','Vamos recontar')}</button>`:`<button id="flip">${T('Lanzar la moneda','Flip the coin','Jogar a moeda')}</button>`}</div>
+ ${G.coin?`<p class="note" style="text-align:center">${T('Los cuentos pasan a la','Stories pass to the','Os contos passam para a')} ${G.coin==='cara'?T('derecha','right','direita'):T('izquierda','left','esquerda')}.</p>`:''}`;
 }
 async function flip(){
  const ok=await act(g=>{if(g.phase!=='coin'||g.coin)return false;const n=g.players.length;
@@ -953,16 +967,16 @@ function renderRetell(a){
  const i=retellOrder()[G.rturn],p=G.players[i],src=G.players[p.retellOf];
  const full=told(src);
  if(i===human()){
-  a.innerHTML=`<h2>${T('Recuenta el cuento de','Retell the story of')} ${esc(src.name)}</h2><p class="note">${T('Ahora es tuyo. Mismas cartas en su orden, mismas chispas. Puedes cambiar el final, el color, lo que quieras.','Now it is yours. Same cards in order, same sparks. Change the ending, the colour, anything you like.')}</p>
-  <div class="cards">${src.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`)})).join('')}</div>
-  <p>${T('Chispas','Sparks')}: ${src.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
-  <details><summary class="note">${T('Releer el cuento original','Reread the original story')}</summary><div class="story" style="margin-top:6px"><p style="white-space:pre-wrap">${esc(full)}</p>${src.parts.map(x=>auBtn(x.audio)).join('')}</div></details>
+  a.innerHTML=`<h2>${T('Recuenta el cuento de','Retell the story of','Reconte o conto de')} ${esc(src.name)}</h2><p class="note">${T('Ahora es tuyo. Mismas cartas en su orden, mismas chispas. Puedes cambiar el final, el color, lo que quieras.','Now it is yours. Same cards in order, same sparks. Change the ending, the colour, anything you like.','Agora ele é seu. As mesmas cartas na mesma ordem, as mesmas faíscas. Você pode mudar o final, a cor, o que quiser.')}</p>
+  <div class="cards">${src.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`,`${k+1}ª carta`)})).join('')}</div>
+  <p>${T('Chispas','Sparks','Faíscas')}: ${src.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
+  <details><summary class="note">${T('Releer el cuento original','Reread the original story','Reler o conto original')}</summary><div class="story" style="margin-top:6px"><p style="white-space:pre-wrap">${esc(full)}</p>${src.parts.map(x=>auBtn(x.audio)).join('')}</div></details>
   ${recHTML()}
-  <div class="${REC?'hide':''}"><label for="rtxt">${T('Tu versión','Your version')}</label><textarea id="rtxt" style="min-height:200px" placeholder="${T('Había una vez…','Once upon a time…')}"></textarea></div>
+  <div class="${REC?'hide':''}"><label for="rtxt">${T('Tu versión','Your version','Sua versão')}</label><textarea id="rtxt" style="min-height:200px" placeholder="${T('Había una vez…','Once upon a time…','Era uma vez…')}"></textarea></div>
   ${titleField()}
-  <div class="row ${REC?'hide':''}"><button id="sendRetell">${T('Listo','Done')}</button><button class="ghost hide mic">${T('Dictar','Dictate')}</button></div><p id="turnMsg" role="status"></p><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…')}</p>`;
+  <div class="row ${REC?'hide':''}"><button id="sendRetell">${T('Listo','Done','Pronto')}</button><button class="ghost hide mic">${T('Dictar','Dictate','Ditar')}</button></div><p id="turnMsg" role="status"></p><p class="nudge hide" id="nudge">${T('La historia te espera…','The story is waiting for you…','A história está esperando por você…')}</p>`;
  }else{
-  a.innerHTML=`<h2>${esc(p.name)} ${T('recuenta el cuento de','retells the story of')} ${esc(src.name)}</h2><p class="think" id="thinkMsg">${T('Está recontando…','Retelling…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está contando en su teléfono.`,`${esc(p.name)} is telling it on their phone.`)}</p>`:''}<div id="manual"></div>`;
+  a.innerHTML=`<h2>${esc(p.name)} ${T('recuenta el cuento de','retells the story of','reconta o conto de')} ${esc(src.name)}</h2><p class="think" id="thinkMsg">${T('Está recontando…','Retelling…','Recontando…')}</p>${p.human?`<p class="note">${T(`${esc(p.name)} está contando en su teléfono.`,`${esc(p.name)} is telling it on their phone.`,`${esc(p.name)} está contando no próprio celular.`)}</p>`:''}<div id="manual"></div>`;
  }
 }
 async function retellStep(){
@@ -976,7 +990,7 @@ ${src.parts.map(x=>x.text).join('\n\n')}
 Ahora recuéntalo como tuyo: mismas funciones en el mismo orden y mismas chispas, pero con tu voz. Puedes cambiar el final, el color, los detalles, lo que quieras. Que se reconozca el cuento pero que sea otro. ${styleTxt()} Entre 8 y 14 frases, de corrido, sin sinopsis. Ponle un nombre nuevo, corto y con imagen. Responde solo con JSON: {"text":"...","title":"..."}`;
  const rt=G.rturn;
  try{const o=await ask(prompt);const t=String(o.text||'').trim();if(!t)throw {code:'vacío'};busy=false;commitRetell(t,rt,o.title)}
- catch(e){busy=false;manual(T(`Escribe tú la versión de ${p.name}`,`Write ${p.name}'s version yourself`),(t,ttl)=>commitRetell(t,rt,ttl),e,true)}
+ catch(e){busy=false;manual(T(`Escribe tú la versión de ${p.name}`,`Write ${p.name}'s version yourself`,`Escreva você a versão de ${p.name}`),(t,ttl)=>commitRetell(t,rt,ttl),e,true)}
 }
 async function commitRetell(t,rt,title,audio){
  if(rt==null)rt=G.rturn;
@@ -991,7 +1005,7 @@ async function commitRetell(t,rt,title,audio){
 function stories(){
  const out=[];
  G.players.forEach((p,i)=>{
-  const by=T(`El cuento de ${p.name}`,`${p.name}'s story`),rby=T(`${p.name} recuenta el cuento de ${G.players[p.retellOf].name}`,`${p.name} retells ${G.players[p.retellOf].name}'s story`);
+  const by=T(`El cuento de ${p.name}`,`${p.name}'s story`,`O conto de ${p.name}`),rby=T(`${p.name} recuenta el cuento de ${G.players[p.retellOf].name}`,`${p.name} retells ${G.players[p.retellOf].name}'s story`,`${p.name} reconta o conto de ${G.players[p.retellOf].name}`);
   out.push({id:'o'+i,author:i,name:p.title||'',title:p.title||by,by:p.title?by:'',text:told(p),audio:p.parts.map(x=>x.audio).filter(Boolean),aloud:p.parts.some(x=>x.audio&&!x.text)});
   out.push({id:'r'+i,author:i,name:p.retitle||'',title:p.retitle||rby,by:p.retitle?rby:'',text:p.retell||'',audio:p.raudio?[p.raudio]:[],aloud:!!(p.raudio&&!p.retell)});
  });
@@ -1012,26 +1026,26 @@ async function claudeVotes(){
  for(const [i,p] of G.players.entries()){if(p.human||G.votes[i])continue;
   const o1=S.filter(s=>s.author!==i),opts=o1.length?o1:S;
   let v=null;
-  try{const r=await ask(`Juego de cuentos. Eres ${p.name}. Vota por el mejor cuento de la mesa (no puedes votar por los tuyos). Valora la sorpresa, las imágenes y cómo se cumplen las funciones.\n\n${opts.map(s=>`[${s.id}] ${s.title}:\n${s.text||'(contado en voz)'}`).join('\n\n')}\n\n${T('','Write "why" in English. ')}Responde solo con JSON: {"vote":"id","why":"una frase"}`,'quick');
+  try{const r=await ask(`Juego de cuentos. Eres ${p.name}. Vota por el mejor cuento de la mesa (no puedes votar por los tuyos). Valora la sorpresa, las imágenes y cómo se cumplen las funciones.\n\n${opts.map(s=>`[${s.id}] ${s.title}:\n${s.text||'(contado en voz)'}`).join('\n\n')}\n\n${T('','Write "why" in English. ','Escribe "why" en portugués de Brasil. ')}Responde solo con JSON: {"vote":"id","why":"una frase"}`,'quick');
    if(opts.some(s=>s.id===r.vote))v={id:r.vote,why:String(r.why||'').slice(0,240)}}catch(e){}
-  if(!v)v={id:shuffle(opts)[0].id,why:T('(voto al azar: Claude no estaba disponible)','(random vote: Claude was not available)')};
+  if(!v)v={id:shuffle(opts)[0].id,why:T('(voto al azar: Claude no estaba disponible)','(random vote: Claude was not available)','(voto por sorteio: o Claude não estava disponível)')};
   await act(g=>{if(g.phase!=='vote'||g.votes[i])return false;g.votes[i]=v;closeVote(g)});
  }}finally{voteBusy=false}
 }
 let voteSel=null;
 function renderVote(a){
  const S=stories(),me=human(),others=S.filter(s=>s.author!==me),pickFrom=others.length?others:S,voters=G.players.filter((p,i)=>G.votes[i]||!gone(p)).length,done=G.votes[me],sel=done?done.id:voteSel;
- const cv=done?G.players.map((p,i)=>G.votes[i]&&!p.human?`<li>${esc(p.name)} ${T('vota por','votes for')} <b>${esc(S.find(s=>s.id===G.votes[i].id).title)}</b>. ${esc(G.votes[i].why)}</li>`:'').join(''):'';
- a.innerHTML=`<h2>${T('¿Cuál es el mejor cuento?','Which is the best story?')}</h2><p class="note">${T(`De esta mesa salieron ${S.length} cuentos. Toca un nombre para abrirlo. El que quede en amarillo es tu voto. Los tuyos no aparecen, y sabrás de quién es cada uno al final.`,`This table produced ${S.length} stories. Tap a name to open it. The yellow one is your vote. Yours are not listed, and you will learn whose they are at the end.`)}</p>
+ const cv=done?G.players.map((p,i)=>G.votes[i]&&!p.human?`<li>${esc(p.name)} ${T('vota por','votes for','vota em')} <b>${esc(S.find(s=>s.id===G.votes[i].id).title)}</b>. ${esc(G.votes[i].why)}</li>`:'').join(''):'';
+ a.innerHTML=`<h2>${T('¿Cuál es el mejor cuento?','Which is the best story?','Qual é o melhor conto?')}</h2><p class="note">${T(`De esta mesa salieron ${S.length} cuentos. Toca un nombre para abrirlo. El que quede en amarillo es tu voto. Los tuyos no aparecen, y sabrás de quién es cada uno al final.`,`This table produced ${S.length} stories. Tap a name to open it. The yellow one is your vote. Yours are not listed, and you will learn whose they are at the end.`,`Desta mesa saíram ${S.length} contos. Toque num nome para abrir. O que ficar em amarelo é o seu voto. Os seus não aparecem, e no final você vai saber de quem é cada um.`)}</p>
  <div class="vote">${pickFrom.map(s=>`<div class="vopt ${s.id===sel?'sel':''}"><button data-vote="${s.id}" aria-pressed="${s.id===sel}" ${done?'disabled style="opacity:1"':''}>${s.id===sel?'✔ ':''}${esc(s.title)}</button>${s.id===sel?`<div class="full">${fullHTML(s)}</div>`:''}</div>`).join('')}</div>
- <div class="row">${done?`<span class="note">${T('Tu voto está listo. Esperando a','Your vote is in. Waiting for')} ${G.players.filter((p,i)=>!G.votes[i]&&!gone(p)).map(p=>esc(p.name)).join(', ')}…</span>`:`<button id="castVote" ${sel?'':'disabled'}>${T('Votar','Vote')}</button>`}</div><p class="note">${T(`Ya votaron ${Object.keys(G.votes).length} de ${voters}.`,`${Object.keys(G.votes).length} of ${voters} have voted.`)}</p><ul class="note">${cv}</ul>`;
+ <div class="row">${done?`<span class="note">${T('Tu voto está listo. Esperando a','Your vote is in. Waiting for','Seu voto está dado. Esperando')} ${G.players.filter((p,i)=>!G.votes[i]&&!gone(p)).map(p=>esc(p.name)).join(', ')}…</span>`:`<button id="castVote" ${sel?'':'disabled'}>${T('Votar','Vote','Votar')}</button>`}</div><p class="note">${T(`Ya votaron ${Object.keys(G.votes).length} de ${voters}.`,`${Object.keys(G.votes).length} of ${voters} have voted.`,`Já votaram ${Object.keys(G.votes).length} de ${voters}.`)}</p><ul class="note">${cv}</ul>`;
 }
 function renderEnd(a){
  const S=stories(),t={};Object.values(G.votes).forEach(v=>t[v.id]=(t[v.id]||0)+1);
  const max=Math.max(...Object.values(t));const win=G.winner?S.filter(s=>s.id===G.winner):S.filter(s=>t[s.id]===max);
- a.innerHTML=`<h2>${T('A la plenaria','To the plenary')}</h2>${G.tied?`<p class="note">${T('Hubo empate, y la suerte escogió este cuento.','It was a tie, and chance picked this story.')}</p>`:''}${win.map(w=>`<div class="winner"><b>${esc(w.title)}</b>${w.by?` · ${esc(w.by)}`:''} · ${max} ${T('voto','vote')}${max>1?'s':''}</div><div class="story" style="max-height:none">${fullHTML(w)}</div>`).join('')}${plenInvite(win[0])}
- <h3 style="margin-top:14px">${T('La suma de los votos','The vote count')}</h3><ul class="tally">${S.slice().sort((x,y)=>(y.id===G.winner)-(x.id===G.winner)||(t[y.id]||0)-(t[x.id]||0)).map(s=>{const n=t[s.id]||0,who=G.players.map((p,i)=>G.votes[i]&&G.votes[i].id===s.id?p.name+(G.votes[i].why?': '+G.votes[i].why:''):'').filter(Boolean);return `<li class="${s.id===G.winner?'top':''}"><b>${esc(s.title)}</b><span class="n">${n} ${n===1?T('voto','vote'):T('votos','votes')}</span>${s.by?`<span class="w">${esc(s.by)}</span>`:''}${who.length?`<span class="w">${T('Votó','Voted by')}: ${esc(who.join(' · '))}</span>`:''}</li>`}).join('')}</ul>
- <div class="row"><button id="copyAll">${T('Copiar todos los cuentos','Copy all the stories')}</button>${!ONLINE||isHost()?`<button class="ghost" id="again">${T('Otra partida','Another game')}</button>`:`<span class="note">${T('Quien abrió la sala puede empezar otra partida.','Whoever opened the room can start another game.')}</span>`}</div>`;
+ a.innerHTML=`<h2>${T('A la plenaria','To the plenary','Para a Plenária')}</h2>${G.tied?`<p class="note">${T('Hubo empate, y la suerte escogió este cuento.','It was a tie, and chance picked this story.','Deu empate, e a sorte escolheu este conto.')}</p>`:''}${win.map(w=>`<div class="winner"><b>${esc(w.title)}</b>${w.by?` · ${esc(w.by)}`:''} · ${max} ${T('voto','vote','voto')}${max>1?'s':''}</div><div class="story" style="max-height:none">${fullHTML(w)}</div>`).join('')}${plenInvite(win[0])}
+ <h3 style="margin-top:14px">${T('La suma de los votos','The vote count','A contagem dos votos')}</h3><ul class="tally">${S.slice().sort((x,y)=>(y.id===G.winner)-(x.id===G.winner)||(t[y.id]||0)-(t[x.id]||0)).map(s=>{const n=t[s.id]||0,who=G.players.map((p,i)=>G.votes[i]&&G.votes[i].id===s.id?p.name+(G.votes[i].why?': '+G.votes[i].why:''):'').filter(Boolean);return `<li class="${s.id===G.winner?'top':''}"><b>${esc(s.title)}</b><span class="n">${n} ${n===1?T('voto','vote','voto'):T('votos','votes','votos')}</span>${s.by?`<span class="w">${esc(s.by)}</span>`:''}${who.length?`<span class="w">${T('Votó','Voted by','Votos de')}: ${esc(who.join(' · '))}</span>`:''}</li>`}).join('')}</ul>
+ <div class="row"><button id="copyAll">${T('Copiar todos los cuentos','Copy all the stories','Copiar todos os contos')}</button>${!ONLINE||isHost()?`<button class="ghost" id="again">${T('Otra partida','Another game','Outra partida')}</button>`:`<span class="note">${T('Quien abrió la sala puede empezar otra partida.','Whoever opened the room can start another game.','Quem abriu a sala pode começar outra partida.')}</span>`}</div>`;
 }
 
 /* ---------- telling aloud ---------- */
@@ -1047,9 +1061,9 @@ async function checkVoice(){
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 function recHTML(){
  if(!VOICE||!ONLINE)return '';
- if(!REC)return `<div class="recBox"><button id="recStart">🎙 ${T('Contar con mi voz','Tell it with my voice')}</button><p class="note" style="margin:8px 0 0">${T('Una sola grabación, de una. Todos en la mesa podrán escucharla. Si prefieres, escríbelo abajo.','One recording, in one go. Everyone at the table can listen to it. Or write it below.')}</p></div>`;
- if(REC.wait)return `<div class="recBox"><p class="live">${T('Permite el micrófono…','Allow the microphone…')}</p></div>`;
- return `<div class="recBox"><p class="live">${REC.sending?T('Mandando tu voz…','Sending your voice…'):REC.blob?T('Tu grabación está lista','Your recording is ready'):`● ${T('Grabando','Recording')} <span id="recT">${mmss(REC.secs)}</span>`}</p><button id="recSend" ${REC.sending?'disabled':''}>${T('Mandar','Send')}</button></div>`;
+ if(!REC)return `<div class="recBox"><button id="recStart">🎙 ${T('Contar con mi voz','Tell it with my voice','Contar com a minha voz')}</button><p class="note" style="margin:8px 0 0">${T('Una sola grabación, de una. Todos en la mesa podrán escucharla. Si prefieres, escríbelo abajo.','One recording, in one go. Everyone at the table can listen to it. Or write it below.','Uma gravação só, de uma vez. Todos na mesa vão poder ouvir. Se preferir, escreva aqui embaixo.')}</p></div>`;
+ if(REC.wait)return `<div class="recBox"><p class="live">${T('Permite el micrófono…','Allow the microphone…','Permita o microfone…')}</p></div>`;
+ return `<div class="recBox"><p class="live">${REC.sending?T('Mandando tu voz…','Sending your voice…','Enviando a sua voz…'):REC.blob?T('Tu grabación está lista','Your recording is ready','Sua gravação está pronta'):`● ${T('Grabando','Recording','Gravando')} <span id="recT">${mmss(REC.secs)}</span>`}</p><button id="recSend" ${REC.sending?'disabled':''}>${T('Mandar','Send','Enviar')}</button></div>`;
 }
 function dropRec(){const r=REC;REC=null;if(!r)return;clearInterval(r.tick);try{if(r.rec&&r.rec.state!=='inactive')r.rec.stop()}catch(e){}if(r.stream)r.stream.getTracks().forEach(t=>t.stop())}
 function recSync(){ // called on every redraw: the recording follows the pause, and ends if the turn is over
@@ -1072,13 +1086,13 @@ async function recStart(){
   m.start(1000);
   me.tick=setInterval(()=>{if(m.state!=='recording')return;me.secs++;if(me.secs%15===0)onTouch(); /* telling aloud counts as being at the table */const el=$('recT');if(el)el.textContent=mmss(me.secs);if(me.secs>=MAXREC)m.stop()},1000);
   render();
- }catch(e){if(REC===me)REC=null;render();tell(e&&e.name==='NotAllowedError'?T('El teléfono no dio permiso para usar el micrófono. Puedes escribir tu cuento abajo.','The phone did not allow the microphone. You can write your story below.'):T('No pude abrir el micrófono. ¿Lo está usando otra aplicación? Puedes escribir tu cuento abajo.','Could not open the microphone. Is another app using it? You can write your story below.'),true)}
+ }catch(e){if(REC===me)REC=null;render();tell(e&&e.name==='NotAllowedError'?T('El teléfono no dio permiso para usar el micrófono. Puedes escribir tu cuento abajo.','The phone did not allow the microphone. You can write your story below.','O celular não deu permissão para usar o microfone. Você pode escrever o seu conto aqui embaixo.'):T('No pude abrir el micrófono. ¿Lo está usando otra aplicación? Puedes escribir tu cuento abajo.','Could not open the microphone. Is another app using it? You can write your story below.','Não consegui abrir o microfone. Será que outro aplicativo está usando? Você pode escrever o seu conto aqui embaixo.'),true)}
 }
 async function recSend(){
  const me=REC;if(!me||me.sending||me.wait)return;
  if(!me.blob){if(me.rec.state!=='inactive')me.rec.stop();await me.done}
  if(REC!==me)return;
- if(!me.blob.size){REC=null;render();tell(T('La grabación salió vacía. Intenta otra vez.','The recording came out empty. Try again.'),true);return}
+ if(!me.blob.size){REC=null;render();tell(T('La grabación salió vacía. Intenta otra vez.','The recording came out empty. Try again.','A gravação saiu vazia. Tente outra vez.'),true);return}
  const round=G.phase==='round',r=G.round,tn=G.turn,rt=G.rturn,ta=$(round?'txt':'rtxt'),text=ta?ta.value.trim():'';
  const title=$('ttl')?askTitle():'';if(title===null)return;onTouch();
  me.sending=true;render();
@@ -1088,25 +1102,25 @@ async function recSend(){
    const {error}=await SB().storage.from('voces').upload(path,me.blob,{contentType:me.blob.type});if(error)throw error;me.path=path}
   ok=await (round?commit('',text,r,tn,title,me.path):commitRetell(text,rt,title,me.path));
  }catch(e){err=e}
- if(!ok&&REC===me){me.sending=false;render();if(err)netErr(err);tell(T('Tu voz no se perdió. Toca Mandar otra vez.','Your voice was not lost. Tap Send again.'),true)}
+ if(!ok&&REC===me){me.sending=false;render();if(err)netErr(err);tell(T('Tu voz no se perdió. Toca Mandar otra vez.','Your voice was not lost. Tap Send again.','Sua voz não se perdeu. Toque em Enviar outra vez.'),true)}
 }
-const auBtn=(path,k)=>path?`<button class="ghost play" data-au="${esc(path)}" data-n="${k||''}">${PLAY&&PLAY.path===path?'■ '+T('Parar','Stop'):'▶ '+T('Escuchar','Listen')+(k?' '+k:'')}</button>`:'';
-function markPlay(){document.querySelectorAll('[data-au]').forEach(b=>{const on=PLAY&&PLAY.path===b.dataset.au;b.textContent=on?'■ '+T('Parar','Stop'):'▶ '+T('Escuchar','Listen')+(b.dataset.n?' '+b.dataset.n:'')})}
+const auBtn=(path,k)=>path?`<button class="ghost play" data-au="${esc(path)}" data-n="${k||''}">${PLAY&&PLAY.path===path?'■ '+T('Parar','Stop','Parar'):'▶ '+T('Escuchar','Listen','Ouvir')+(k?' '+k:'')}</button>`:'';
+function markPlay(){document.querySelectorAll('[data-au]').forEach(b=>{const on=PLAY&&PLAY.path===b.dataset.au;b.textContent=on?'■ '+T('Parar','Stop','Parar'):'▶ '+T('Escuchar','Listen','Ouvir')+(b.dataset.n?' '+b.dataset.n:'')})}
 function stopPlay(){if(PLAY){try{PLAY.el.pause()}catch(e){}PLAY=null;markPlay()}}
 async function play(path,btn){
  if(PLAY&&PLAY.path===path){stopPlay();return}
  stopPlay();
  try{
-  if(!AURL[path]){btn.textContent=T('Cargando…','Loading…');const {data,error}=await SB().storage.from('voces').createSignedUrl(path,21600);if(error)throw error;AURL[path]=data.signedUrl}
+  if(!AURL[path]){btn.textContent=T('Cargando…','Loading…','Carregando…');const {data,error}=await SB().storage.from('voces').createSignedUrl(path,21600);if(error)throw error;AURL[path]=data.signedUrl}
   const el=new Audio(AURL[path]);PLAY={path,el};el.onended=()=>{if(PLAY&&PLAY.el===el)stopPlay()};markPlay();await el.play();
- }catch(e){if(e&&e.name==='AbortError')return;PLAY=null;markPlay();btn.textContent=T('Toca otra vez para escuchar','Tap again to listen')}
+ }catch(e){if(e&&e.name==='AbortError')return;PLAY=null;markPlay();btn.textContent=T('Toca otra vez para escuchar','Tap again to listen','Toque de novo para ouvir')}
 }
 
 function renderGallery(){
  const n=DECK.filter(d=>artOf(d[0])).length;
- $('galView').innerHTML=`<h2>${T('Taller de cartas','Card workshop')}</h2><p class="note">${T(`Como en el taller: ¿cómo luce para ti <b>Engaño</b>? ¿Y <b>Locura de amor</b>? Toca una carta para dibujarla con colores, o sube la foto de un diseño de talleres pasados. Las cartas naranjas (Taller) y algunas otras ya traen dibujos de talleres reales. Tus dibujos aparecen en el juego. ${n} de ${DECK.length} cartas tienen dibujo.`,`As in the workshop: what does <b>Deceit</b> look like to you? And <b>Madness of love</b>? Tap a card to draw it in colour, or upload a photo of a design from past workshops. The orange (Workshop) cards and some others already carry drawings from real workshops. Your drawings appear in the game. ${n} of ${DECK.length} cards have a drawing.`)}</p>
- <div class="gallery">${DECK.map((d,i)=>[d,i]).sort((x,y)=>(!!artOf(y[0][0]))-(!!artOf(x[0][0]))).map(([d,i])=>`<div class="card" data-draw="${i}" tabindex="0" role="button" style="--c:${SRC[d[1]][1]}">${artOf(d[0])?`<img src="${esc(artOf(d[0]))}" alt="">`:`<span class="blank">${T('¿Cómo luce para ti?','What does it look like to you?')}</span>`}<small>${T(SRC[d[1]][0],SRC[d[1]][2])}</small>${esc(cn(d[0]))}</div>`).join('')}</div>
- <p class="note">${T('Los dibujos se guardan en este navegador. En la versión online se compartirán con la mesa.','Drawings are saved in this browser. In the online version they will be shared with the table.')}</p>`;
+ $('galView').innerHTML=`<h2>${T('Taller de cartas','Card workshop','Oficina de cartas')}</h2><p class="note">${T(`Como en el taller: ¿cómo luce para ti <b>Engaño</b>? ¿Y <b>Locura de amor</b>? Toca una carta para dibujarla con colores, o sube la foto de un diseño de talleres pasados. Las cartas naranjas (Taller) y algunas otras ya traen dibujos de talleres reales. Tus dibujos aparecen en el juego. ${n} de ${DECK.length} cartas tienen dibujo.`,`As in the workshop: what does <b>Deceit</b> look like to you? And <b>Madness of love</b>? Tap a card to draw it in colour, or upload a photo of a design from past workshops. The orange (Workshop) cards and some others already carry drawings from real workshops. Your drawings appear in the game. ${n} of ${DECK.length} cards have a drawing.`,`Como na oficina: como você imagina o <b>Engano</b>? E a <b>Loucura de amor</b>? Toque numa carta para desenhar com cores, ou envie a foto de um desenho de oficinas passadas. As cartas laranja (Oficina) e algumas outras já trazem desenhos de oficinas reais. Os seus desenhos aparecem no jogo. ${n} de ${DECK.length} cartas têm desenho.`)}</p>
+ <div class="gallery">${DECK.map((d,i)=>[d,i]).sort((x,y)=>(!!artOf(y[0][0]))-(!!artOf(x[0][0]))).map(([d,i])=>`<div class="card" data-draw="${i}" tabindex="0" role="button" style="--c:${SRC[d[1]][1]}">${artOf(d[0])?`<img src="${esc(artOf(d[0]))}" alt="">`:`<span class="blank">${T('¿Cómo luce para ti?','What does it look like to you?','Como você imagina?')}</span>`}<small>${T(SRC[d[1]][0],SRC[d[1]][2],SRC[d[1]][3])}</small>${esc(cn(d[0]))}</div>`).join('')}</div>
+ <p class="note">${T('Los dibujos se guardan en este navegador. En la versión online se compartirán con la mesa.','Drawings are saved in this browser. In the online version they will be shared with the table.','Os desenhos ficam guardados neste navegador. Na versão online, serão compartilhados com a mesa.')}</p>`;
 }
 /* ---------- the plenary: public archive of winning stories (supabase-plenaria.sql) ---------- */
 // PL.shelf: the list shows only the house stories (link ?plenaria=yaroka).
@@ -1116,7 +1130,8 @@ let HOUSE=null;
 async function loadHouse(){if(HOUSE)return HOUSE;try{const r=await fetch('cuentos.json');HOUSE=r.ok?await r.json():[]}catch(e){return []}return HOUSE}
 function houseList(){ // same search and language filter as the tables; a story in two languages shows once
  const q=plain(PL.q.trim()),L=(HOUSE||[]).filter(t=>(!PL.lang||t.lang===PL.lang)&&(!q||plain([t.title,t.by,t.when,t.adult?'':t.body].join(' ')).includes(q)));
- return L.filter(t=>t.lang===LANG||!L.some(o=>o.work===t.work&&o.lang===LANG));
+ const rank=t=>t.lang===LANG?0:t.lang==='es'?1:2; // yours, else the Spanish original
+ return L.filter(t=>!L.some(o=>o.work===t.work&&rank(o)<rank(t)));
 }
 const taleOf=id=>typeof id==='string'?(HOUSE||[]).find(t=>t.id===id):PL.rows.find(t=>t.id===id);
 const PL={view:null,id:null,q:'',lang:'',rows:[],more:false,busy:false,err:'',mine:new Set(),ask:false,key:'',shelf:false,adult:null};
@@ -1125,20 +1140,20 @@ const plain=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const taleId=v=>/^\d+$/.test(v)?+v:v; // tables use numbers, house stories a short name
 const taleLink=id=>location.origin+location.pathname+'?cuento='+id;
 function plenErr(e){console.warn(e);const t=(e&&e.message)||String(e),c=e&&e.code;
- if(c==='PGRST202'||c==='PGRST205'||c==='42P01'||c==='42883')return T('La Plenaria todavía no está abierta. Vuelve pronto.','The Plenary is not open yet. Come back soon.');
- if(/ccm_ya_enviado/.test(t))return T('Esta mesa ya envió su cuento a la Plenaria.','This table has already sent its story to the Plenary.');
- if(/ccm_no_es_tuyo/.test(t))return T('Solo quien contó el cuento puede enviarlo.','Only the person who told the story can send it.');
- if(/ccm_sin_ganador/.test(t))return T('Esta mesa ya empezó otra partida, y el cuento ganador ya no está.','This table has started another game, so the winning story is gone.');
- if(/ccm_muchos/.test(t))return T('Hoy ya enviaste muchos cuentos. Intenta mañana.','You have already sent many stories today. Try tomorrow.');
- return T('No se pudo. Revisa tu conexión e intenta otra vez.','That did not work. Check your connection and try again.')+' ('+t+')';
+ if(c==='PGRST202'||c==='PGRST205'||c==='42P01'||c==='42883')return T('La Plenaria todavía no está abierta. Vuelve pronto.','The Plenary is not open yet. Come back soon.','A Plenária ainda não está aberta. Volte em breve.');
+ if(/ccm_ya_enviado/.test(t))return T('Esta mesa ya envió su cuento a la Plenaria.','This table has already sent its story to the Plenary.','Esta mesa já enviou o seu conto à Plenária.');
+ if(/ccm_no_es_tuyo/.test(t))return T('Solo quien contó el cuento puede enviarlo.','Only the person who told the story can send it.','Só quem contou o conto pode enviá-lo.');
+ if(/ccm_sin_ganador/.test(t))return T('Esta mesa ya empezó otra partida, y el cuento ganador ya no está.','This table has started another game, so the winning story is gone.','Esta mesa já começou outra partida, e o conto vencedor não está mais aqui.');
+ if(/ccm_muchos/.test(t))return T('Hoy ya enviaste muchos cuentos. Intenta mañana.','You have already sent many stories today. Try tomorrow.','Você já enviou muitos contos hoje. Tente amanhã.');
+ return T('No se pudo. Revisa tu conexión e intenta otra vez.','That did not work. Check your connection and try again.','Não deu certo. Confira sua conexão e tente outra vez.')+' ('+t+')';
 }
 function plenInvite(w){ // under the winning story, at the end of an online game
  if(!ONLINE||!G.gid||!G.winner||!w)return '';
- if(G.sent)return `<div class="row"><button id="plenSee" data-id="${+G.sent}">${T('Leerlo en la Plenaria','Read it in the Plenary')}</button></div>`;
- if(w.aloud)return `<p class="note">${T('Este cuento se contó con la voz. La Plenaria por ahora recibe solo cuentos escritos.','This story was told aloud. For now the Plenary takes written stories only.')}</p>`;
+ if(G.sent)return `<div class="row"><button id="plenSee" data-id="${+G.sent}">${T('Leerlo en la Plenaria','Read it in the Plenary','Ler na Plenária')}</button></div>`;
+ if(w.aloud)return `<p class="note">${T('Este cuento se contó con la voz. La Plenaria por ahora recibe solo cuentos escritos.','This story was told aloud. For now the Plenary takes written stories only.','Este conto foi contado em voz alta. Por enquanto, a Plenária só recebe contos escritos.')}</p>`;
  const p=G.players[w.author];
- if((p.uid||G.host)===UID)return `<div class="row"><button id="plenSend">${T('Enviar a la Plenaria','Send to the Plenary')}</button></div>`;
- return `<p class="note">${T(`${esc(p.uid?p.name:G.players.find(q=>q.uid===G.host).name)} puede enviarlo a la Plenaria desde su teléfono.`,`${esc(p.uid?p.name:G.players.find(q=>q.uid===G.host).name)} can send it to the Plenary from their phone.`)}</p>`;
+ if((p.uid||G.host)===UID)return `<div class="row"><button id="plenSend">${T('Enviar a la Plenaria','Send to the Plenary','Enviar à Plenária')}</button></div>`;
+ return `<p class="note">${T(`${esc(p.uid?p.name:G.players.find(q=>q.uid===G.host).name)} puede enviarlo a la Plenaria desde su teléfono.`,`${esc(p.uid?p.name:G.players.find(q=>q.uid===G.host).name)} can send it to the Plenary from their phone.`,`${esc(p.uid?p.name:G.players.find(q=>q.uid===G.host).name)} pode enviar o conto à Plenária pelo próprio celular.`)}</p>`;
 }
 function plenUrl(){if(ONLINE)return;try{history.replaceState(null,'',location.pathname+(PL.view==='read'?'?cuento='+PL.id:PL.view?'?plenaria'+(PL.shelf?'=yaroka':''):''))}catch(e){}}
 function openPlen(v,id){showGal=false;PL.adult=null;PL.view=v;PL.id=id||null;PL.ask=false;PL.err='';plenUrl();render();drawPlen();scrollTo(0,0);if(v==='list')loadPlen();if(v==='read')loadTale(id);loadMine()}
@@ -1152,8 +1167,8 @@ async function loadPlen(more){
  loadHouse().then(drawTales);if(PL.shelf)return;
  const n=++plSeq;PL.busy=true;PL.err='';if(!more)PL.rows=[];drawTales();
  try{
-  if(!SB())throw {message:T('No cargó Supabase.','Supabase did not load.')};
-  const q=PL.q.trim(),cards=q?DECK.map(d=>d[0]).filter(c=>plain(c).includes(plain(q))||plain(EN[c]||'').includes(plain(q))):[];
+  if(!SB())throw {message:T('No cargó Supabase.','Supabase did not load.','O Supabase não carregou.')};
+  const q=PL.q.trim(),cards=q?DECK.map(d=>d[0]).filter(c=>plain(c).includes(plain(q))||plain(EN[c]||'').includes(plain(q))||plain(PT[c]||'').includes(plain(q))):[];
   const {data,error}=await SB().rpc('ccm_plenaria',{p_q:q,p_cards:cards,p_lang:PL.lang,p_before:more&&PL.rows.length?PL.rows[PL.rows.length-1].id:null});
   if(n!==plSeq)return;if(error)throw error;
   PL.rows=PL.rows.concat(data||[]);PL.more=(data||[]).length===20;
@@ -1168,59 +1183,58 @@ async function loadTale(id){
  catch(e){PL.err=plenErr(e)}
  PL.busy=false;if(PL.view==='read')drawPlen();
 }
-const taleCard=(c,l)=>l==='en'?(EN[c]||c):c;
-const taleCards=t=>!t.cards?'':`<div class="plCards">${t.cards.map(c=>{const art=artOf(c);return `<span>${art?`<img src="${esc(art)}" alt="">`:''}${esc(taleCard(c,t.lang))}</span>`}).join('')}</div>`;
-const taleBy=t=>t.work?esc(t.by+' · '+t.when):esc([(t.signature||T('Anónimo','Anonymous'))+(t.retold?T(' (recontado en la mesa)',' (retold at the table)'):''),t.place,new Date(t.created_at).toLocaleDateString(LANG==='en'?'en-US':'es-CO',{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · '));
+const taleCards=t=>!t.cards?'':`<div class="plCards">${t.cards.map(c=>{const art=artOf(c);return `<span>${art?`<img src="${esc(art)}" alt="">`:''}${esc(cardIn(c,t.lang))}</span>`}).join('')}</div>`;
+const taleBy=t=>t.work?esc(t.by+' · '+t.when):esc([(t.signature||T('Anónimo','Anonymous','Anônimo'))+(t.retold?T(' (recontado en la mesa)',' (retold at the table)',' (recontado na mesa)'):''),t.place,new Date(t.created_at).toLocaleDateString(T('es-CO','en-US','pt-BR'),{day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(' · '));
 const excerpt=t=>{const x=t.replace(/^I\n+/,'');return x.length>220?x.slice(0,220).replace(/\s+\S*$/,'')+'…':x};
 function drawTales(){
  const l=$('plList');if(!l)return;
- const H=!PL.shelf&&(PL.busy||PL.more)?[]:houseList(),houseCards=()=>H.filter(t=>!t.adult).map(card).join('')+(H.some(t=>t.adult)?`<details class="plAdults"><summary>${T('Para adultos','For grown-ups')}</summary><div class="plList">${H.filter(t=>t.adult).map(card).join('')}</div></details>`:''),card=t=>`<button class="plTale" data-tale="${esc(t.id)}">${taleCards(t)}<b>${esc(t.title)}</b>${t.adult?'':esc(excerpt(t.body))}<span class="by">${taleBy(t)}</span>${t.note?`<span class="note" style="display:block">${esc(t.note)}</span>`:''}</button>`;
- if(PL.shelf){l.innerHTML=houseCards()||`<p class="think">${T('Trayendo los cuentos…','Bringing the stories…')}</p>`;return}
+ const H=!PL.shelf&&(PL.busy||PL.more)?[]:houseList(),houseCards=()=>H.filter(t=>!t.adult).map(card).join('')+(H.some(t=>t.adult)?`<details class="plAdults"><summary>${T('Para adultos','For grown-ups','Para adultos')}</summary><div class="plList">${H.filter(t=>t.adult).map(card).join('')}</div></details>`:''),card=t=>`<button class="plTale" data-tale="${esc(t.id)}">${taleCards(t)}<b>${esc(t.title)}</b>${t.adult?'':esc(excerpt(t.body))}<span class="by">${taleBy(t)}</span>${t.note?`<span class="note" style="display:block">${esc(t.note)}</span>`:''}</button>`;
+ if(PL.shelf){l.innerHTML=houseCards()||`<p class="think">${T('Trayendo los cuentos…','Bringing the stories…','Trazendo os contos…')}</p>`;return}
  l.innerHTML=PL.rows.map(card).join('')
-  +(PL.err?`<p class="err">${esc(PL.err)}</p>`:PL.busy?`<p class="think">${T('Trayendo los cuentos…','Bringing the stories…')}</p>`:!PL.rows.length&&!((PL.q||PL.lang)&&H.length)?`<p>${PL.q||PL.lang?T('No hay cuentos con esa búsqueda.','No stories match that search.'):T('Todavía no hay cuentos de las mesas. El primero puede salir de la tuya.','No stories from the tables yet. The first one could come from yours.')}</p>`:PL.more?`<button class="ghost" id="plMore">${T('Ver más cuentos','More stories')}</button>`:'')
-  +(H.length?`<h3 style="margin-top:10px">${T('Cuentos de Yaroka','Stories by Yaroka')}</h3><p class="note" style="margin:-8px 0 0">${T('Casi todos nacieron jugando, antes de las mesas en línea.','Almost all were born playing the game, before the online tables.')}</p>${houseCards()}`:'');
+  +(PL.err?`<p class="err">${esc(PL.err)}</p>`:PL.busy?`<p class="think">${T('Trayendo los cuentos…','Bringing the stories…','Trazendo os contos…')}</p>`:!PL.rows.length&&!((PL.q||PL.lang)&&H.length)?`<p>${PL.q||PL.lang?T('No hay cuentos con esa búsqueda.','No stories match that search.','Nenhum conto com essa busca.'):T('Todavía no hay cuentos de las mesas. El primero puede salir de la tuya.','No stories from the tables yet. The first one could come from yours.','Ainda não há contos das mesas. O primeiro pode sair da sua.')}</p>`:PL.more?`<button class="ghost" id="plMore">${T('Ver más cuentos','More stories','Ver mais contos')}</button>`:'')
+  +(H.length?`<h3 style="margin-top:10px">${T('Cuentos de Yaroka','Stories by Yaroka','Contos de Yaroka')}</h3><p class="note" style="margin:-8px 0 0">${T('Casi todos nacieron jugando, antes de las mesas en línea.','Almost all were born playing the game, before the online tables.','Quase todos nasceram do jogo, antes das mesas online.')}</p>${houseCards()}`:'');
  document.querySelectorAll('[data-pl]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pl===PL.lang));
 }
 function drawPlen(){
  const v=$('plenView');
  if(PL.view==='list'&&PL.shelf){
-  v.innerHTML=`<div class="plCover"><div><h2>${T('Cuentos de Yaroka','Stories by Yaroka')}</h2><p>${T('Casi todos nacieron jugando Creando Cuentos Maravillosos.','Almost all were born playing Creando Cuentos Maravillosos.')}</p></div></div>
+  v.innerHTML=`<div class="plCover"><div><h2>${T('Cuentos de Yaroka','Stories by Yaroka','Contos de Yaroka')}</h2><p>${T('Casi todos nacieron jugando Creando Cuentos Maravillosos.','Almost all were born playing Creando Cuentos Maravillosos.','Quase todos nasceram jogando Creando Cuentos Maravillosos.')}</p></div></div>
   <div class="plList" id="plList"></div>
-  <div class="row"><button id="plAll">${T('Ver toda la Plenaria','See the whole Plenary')}</button><button class="ghost" id="plClose">${T('Ir al juego','Go to the game')}</button></div>`;
+  <div class="row"><button id="plAll">${T('Ver toda la Plenaria','See the whole Plenary','Ver toda a Plenária')}</button><button class="ghost" id="plClose">${T('Ir al juego','Go to the game','Ir para o jogo')}</button></div>`;
   drawTales();
  }else if(PL.view==='list'){
-  v.innerHTML=`<div class="plCover"><div><h2>${T('La Plenaria','The Plenary')}</h2><p>${T('Cada mesa vota y manda aquí su mejor cuento.','Each table votes and sends its best story here.')}</p></div></div>
-  <input id="plQ" type="search" value="${esc(PL.q)}" aria-label="${T('Buscar un cuento','Search for a story')}" placeholder="${T('Busca una palabra o una carta','Search a word or a card')}">
-  <div class="seg"><button data-pl="">${T('Todos','All')}</button><button data-pl="es">Español</button><button data-pl="en">English</button></div>
+  v.innerHTML=`<div class="plCover"><div><h2>${T('La Plenaria','The Plenary','A Plenária')}</h2><p>${T('Cada mesa vota y manda aquí su mejor cuento.','Each table votes and sends its best story here.','Cada mesa vota e manda para cá o seu melhor conto.')}</p></div></div>
+  <input id="plQ" type="search" value="${esc(PL.q)}" aria-label="${T('Buscar un cuento','Search for a story','Buscar um conto')}" placeholder="${T('Busca una palabra o una carta','Search a word or a card','Busque uma palavra ou uma carta')}">
+  <div class="seg"><button data-pl="">${T('Todos','All','Todos')}</button><button data-pl="es">Español</button><button data-pl="en">English</button><button data-pl="pt">Português</button></div>
   <div class="plList" id="plList"></div>
-  <div class="row"><button class="ghost" id="plClose">${T('Volver al juego','Back to the game')}</button></div>
-  <details style="margin-top:18px"><summary class="note">${T('Cuidar la Plenaria','Look after the Plenary')}</summary>${PL.key?`<p class="note" style="margin:8px 0">${T('Este teléfono puede quitar cualquier cuento. Ábrelo y toca Quitar.','This phone can remove any story. Open it and tap Remove.')}</p><button class="ghost" id="plKeyOff">${T('Olvidar la clave en este teléfono','Forget the key on this phone')}</button>`:`<label for="plKey">${T('Clave de cuidado','Caretaker key')}</label><input id="plKey" type="password" autocomplete="off"><div class="row"><button class="ghost" id="plKeyOk">${T('Entrar','Enter')}</button></div>`}<p class="err" id="plKeyMsg" role="alert"></p></details>`;
+  <div class="row"><button class="ghost" id="plClose">${T('Volver al juego','Back to the game','Voltar ao jogo')}</button></div>
+  <details style="margin-top:18px"><summary class="note">${T('Cuidar la Plenaria','Look after the Plenary','Cuidar da Plenária')}</summary>${PL.key?`<p class="note" style="margin:8px 0">${T('Este teléfono puede quitar cualquier cuento. Ábrelo y toca Quitar.','This phone can remove any story. Open it and tap Remove.','Este celular pode tirar qualquer conto. Abra o conto e toque em Tirar.')}</p><button class="ghost" id="plKeyOff">${T('Olvidar la clave en este teléfono','Forget the key on this phone','Esquecer a chave neste celular')}</button>`:`<label for="plKey">${T('Clave de cuidado','Caretaker key','Chave de cuidado')}</label><input id="plKey" type="password" autocomplete="off"><div class="row"><button class="ghost" id="plKeyOk">${T('Entrar','Enter','Entrar')}</button></div>`}<p class="err" id="plKeyMsg" role="alert"></p></details>`;
   drawTales();
  }else if(PL.view==='read'){
   const t=taleOf(PL.id);
   if(t&&t.adult&&PL.adult!==t.id){ // stories for grown-ups ask first, also when the link opens them directly
-   v.innerHTML=`<h2>${T('Para adultos','For grown-ups')}</h2><p>${T('Este cuento tiene escenas de sexo y de violencia. Es solo para mayores de 18 años.','This story has scenes of sex and violence. It is only for people over 18.')}</p><div class="row"><button class="ghost" id="plAdultOk">${T('Soy mayor de 18, abrir el cuento','I am over 18, open the story')}</button><button id="plBack">${T('Volver a los cuentos','Back to the stories')}</button></div>`;return;
+   v.innerHTML=`<h2>${T('Para adultos','For grown-ups','Para adultos')}</h2><p>${T('Este cuento tiene escenas de sexo y de violencia. Es solo para mayores de 18 años.','This story has scenes of sex and violence. It is only for people over 18.','Este conto tem cenas de sexo e de violência. É só para maiores de 18 anos.')}</p><div class="row"><button class="ghost" id="plAdultOk">${T('Soy mayor de 18, abrir el cuento','I am over 18, open the story','Tenho mais de 18 anos, abrir o conto')}</button><button id="plBack">${T('Volver a los cuentos','Back to the stories','Voltar aos contos')}</button></div>`;return;
   }
   const can=t&&!t.work&&(PL.mine.has(t.id)||PL.key);
-  v.innerHTML=(t?`<h2 style="font-size:clamp(34px,9vw,44px);overflow-wrap:anywhere">${esc(t.title)}</h2><p class="plBy" style="margin:0 0 12px">${taleBy(t)}</p>${t.note?`<p class="note">${esc(t.note)}</p>`:''}${taleCards(t)}${t.sparks?`<div class="chips">${t.sparks.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:''}<div class="plText" lang="${t.lang==='en'?'en':'es'}">${esc(t.body)}</div>`
-   :PL.busy?`<p class="think">${T('Buscando el cuento…','Looking for the story…')}</p>`:PL.err?'':`<p>${T('Este cuento ya no está en la Plenaria.','This story is no longer in the Plenary.')}</p>`)
+  v.innerHTML=(t?`<h2 style="font-size:clamp(34px,9vw,44px);overflow-wrap:anywhere">${esc(t.title)}</h2><p class="plBy" style="margin:0 0 12px">${taleBy(t)}</p>${t.note?`<p class="note">${esc(t.note)}</p>`:''}${taleCards(t)}${t.sparks?`<div class="chips">${t.sparks.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>`:''}<div class="plText" lang="${esc(t.lang)}">${esc(t.body)}</div>`
+   :PL.busy?`<p class="think">${T('Buscando el cuento…','Looking for the story…','Procurando o conto…')}</p>`:PL.err?'':`<p>${T('Este cuento ya no está en la Plenaria.','This story is no longer in the Plenary.','Este conto não está mais na Plenária.')}</p>`)
   +(PL.err?`<p class="err" role="alert">${esc(PL.err)}</p>`:'')
-  +(t&&PL.ask?`<div class="plAsk"><b>${T('¿Quitar este cuento de la Plenaria?','Remove this story from the Plenary?')}</b><div class="row"><button id="plRmYes">${T('Sí, quitarlo','Yes, remove it')}</button><button class="ghost" id="plRmNo">${T('Dejarlo','Keep it')}</button></div></div>`:'')
-  +`<div class="row">${t?`<button id="plShare">${T('Enviar por WhatsApp','Send by WhatsApp')}</button><button class="ghost" id="plCopy">${T('Copiar enlace','Copy link')}</button>`:''}<button class="ghost" id="plBack">${PL.shelf?T('Cuentos de Yaroka','Stories by Yaroka'):T('Todos los cuentos','All the stories')}</button>${ONLINE?`<button class="ghost" id="plClose">${T('Volver a la mesa','Back to the table')}</button>`:''}${can&&!PL.ask?`<button class="ghost" id="plRm">${T('Quitar','Remove')}</button>`:''}</div>`;
+  +(t&&PL.ask?`<div class="plAsk"><b>${T('¿Quitar este cuento de la Plenaria?','Remove this story from the Plenary?','Tirar este conto da Plenária?')}</b><div class="row"><button id="plRmYes">${T('Sí, quitarlo','Yes, remove it','Sim, tirar')}</button><button class="ghost" id="plRmNo">${T('Dejarlo','Keep it','Deixar')}</button></div></div>`:'')
+  +`<div class="row">${t?`<button id="plShare">${T('Enviar por WhatsApp','Send by WhatsApp','Enviar pelo WhatsApp')}</button><button class="ghost" id="plCopy">${T('Copiar enlace','Copy link','Copiar link')}</button>`:''}<button class="ghost" id="plBack">${PL.shelf?T('Cuentos de Yaroka','Stories by Yaroka','Contos de Yaroka'):T('Todos los cuentos','All the stories','Todos os contos')}</button>${ONLINE?`<button class="ghost" id="plClose">${T('Volver a la mesa','Back to the table','Voltar à mesa')}</button>`:''}${can&&!PL.ask?`<button class="ghost" id="plRm">${T('Quitar','Remove','Tirar')}</button>`:''}</div>`;
  }else if(PL.view==='form'){
   const w=stories().find(s=>s.id===G.winner);if(!w){closePlen();return}
   const p=G.players[w.author],old={};v.querySelectorAll('#plForm input').forEach(i=>old[i.id]=i.type==='text'?i.value:i.checked);
-  v.innerHTML=`<div id="plForm"><h2>${T('Enviar a la Plenaria','Send to the Plenary')}</h2><p class="note">${T('Cualquier persona podrá leerlo. Sale apenas lo envíes.','Anyone will be able to read it. It appears as soon as you send it.')}</p>
-  <label for="plTitle">${T('Nombre del cuento','Name of the story')}</label><input type="text" id="plTitle" maxlength="80" value="${esc(w.name)}" autocomplete="off">
-  <label id="plSignL">${T('¿Cómo quieres firmar?','How do you want to sign?')}</label><div role="radiogroup" aria-labelledby="plSignL">
-  <label class="pickRow"><input type="radio" name="plSign" id="plS1" checked>${T('Con un nombre o un apodo','With a name or a nickname')}</label><label class="pickRow"><input type="radio" name="plSign" id="plS2">${T('Anónimo','Anonymous')}</label></div>
+  v.innerHTML=`<div id="plForm"><h2>${T('Enviar a la Plenaria','Send to the Plenary','Enviar à Plenária')}</h2><p class="note">${T('Cualquier persona podrá leerlo. Sale apenas lo envíes.','Anyone will be able to read it. It appears as soon as you send it.','Qualquer pessoa vai poder ler. Aparece assim que você enviar.')}</p>
+  <label for="plTitle">${T('Nombre del cuento','Name of the story','Nome do conto')}</label><input type="text" id="plTitle" maxlength="80" value="${esc(w.name)}" autocomplete="off">
+  <label id="plSignL">${T('¿Cómo quieres firmar?','How do you want to sign?','Como você quer assinar?')}</label><div role="radiogroup" aria-labelledby="plSignL">
+  <label class="pickRow"><input type="radio" name="plSign" id="plS1" checked>${T('Con un nombre o un apodo','With a name or a nickname','Com um nome ou um apelido')}</label><label class="pickRow"><input type="radio" name="plSign" id="plS2">${T('Anónimo','Anonymous','Anônimo')}</label></div>
   <div id="plWhoBox"><label for="plWho" id="plWhoL"></label><input type="text" id="plWho" maxlength="40" value="${esc(p.name)}" autocomplete="off"></div>
-  <div id="plPlaceBox"><label for="plPlace">${T('¿Desde dónde? (si quieres)','Where from? (if you like)')}</label><input type="text" id="plPlace" maxlength="60" placeholder="${T('Ciudad o país','City or country')}" autocomplete="off"></div>
-  <label class="pickRow"><input type="checkbox" id="plMinor">${T('Soy menor de edad','I am under 18')}</label>
-  <div id="plAgeBox"><label for="plAge">${T('¿Cuántos años tienes? (si quieres)','How old are you? (if you like)')}</label><input type="text" id="plAge" inputmode="numeric" maxlength="2" autocomplete="off"><p class="note">${T('Tu edad saldrá junto a tu firma.','Your age will show next to your signature.')}</p></div>
-  <label class="pickRow" id="plAdultBox"><input type="checkbox" id="plAdult">${T('Un adulto que está conmigo me dio permiso','An adult who is with me said yes')}</label>
+  <div id="plPlaceBox"><label for="plPlace">${T('¿Desde dónde? (si quieres)','Where from? (if you like)','De onde você é? (se quiser)')}</label><input type="text" id="plPlace" maxlength="60" placeholder="${T('Ciudad o país','City or country','Cidade ou país')}" autocomplete="off"></div>
+  <label class="pickRow"><input type="checkbox" id="plMinor">${T('Soy menor de edad','I am under 18','Sou menor de idade')}</label>
+  <div id="plAgeBox"><label for="plAge">${T('¿Cuántos años tienes? (si quieres)','How old are you? (if you like)','Quantos anos você tem? (se quiser)')}</label><input type="text" id="plAge" inputmode="numeric" maxlength="2" autocomplete="off"><p class="note">${T('Tu edad saldrá junto a tu firma.','Your age will show next to your signature.','Sua idade vai aparecer ao lado da assinatura.')}</p></div>
+  <label class="pickRow" id="plAdultBox"><input type="checkbox" id="plAdult">${T('Un adulto que está conmigo me dio permiso','An adult who is with me said yes','Um adulto que está comigo deu permissão')}</label>
   <p class="err" id="plMsg" role="alert"></p>
-  <div class="row"><button id="plSend">${T('Publicar el cuento','Publish the story')}</button><button class="ghost" id="plClose">${T('Ahora no','Not now')}</button></div></div>`;
+  <div class="row"><button id="plSend">${T('Publicar el cuento','Publish the story','Publicar o conto')}</button><button class="ghost" id="plClose">${T('Ahora no','Not now','Agora não')}</button></div></div>`;
   for(const id in old){const i=$(id);if(i)i.type==='text'?i.value=old[id]:i.checked=old[id]}
   plenFormState();
  }
@@ -1228,19 +1242,19 @@ function drawPlen(){
 function plenFormState(){
  const m=$('plMinor').checked;
  $('plWhoBox').classList.toggle('hide',$('plS2').checked);$('plPlaceBox').classList.toggle('hide',m);$('plAdultBox').classList.toggle('hide',!m);$('plAgeBox').classList.toggle('hide',!m);
- $('plWhoL').textContent=m?T('Solo tu primer nombre o un apodo','Only your first name or a nickname'):T('Nombre o apodo','Name or nickname');
+ $('plWhoL').textContent=m?T('Solo tu primer nombre o un apodo','Only your first name or a nickname','Só o seu primeiro nome ou um apelido'):T('Nombre o apodo','Name or nickname','Nome ou apelido');
 }
 function signAge(who,age){ // the age travels inside the signature (40 characters at most), in the language of the story
- const en=G.lang==='en',tail=en?`, age ${age}`:`, ${age} ${age===1?'año':'años'}`;
- return (who||(en?'Anonymous':'Anónimo')).slice(0,40-tail.length)+tail;
+ const l=G.lang,tail=l==='en'?`, age ${age}`:`, ${age} ${l==='pt'?'ano':'año'}${age===1?'':'s'}`;
+ return (who||(l==='en'?'Anonymous':l==='pt'?'Anônimo':'Anónimo')).slice(0,40-tail.length)+tail;
 }
 async function sendTale(b){
  const msg=(t,id)=>{$('plMsg').textContent=t;if(id)$(id).focus()};
  const title=$('plTitle').value.trim(),anon=$('plS2').checked,who=$('plWho').value.trim(),minor=$('plMinor').checked,ageT=minor?$('plAge').value.trim():'',age=+ageT;
- if(!title)return msg(T('Falta el nombre del cuento.','The story needs a name.'),'plTitle');
- if(!anon&&!who)return msg(T('Falta el nombre o el apodo.','Add a name or a nickname.'),'plWho');
- if(ageT&&!(/^\d+$/.test(ageT)&&age>0&&age<18))return msg(T('Escribe tu edad en números, menor de 18, o déjala en blanco.','Write your age in numbers, under 18, or leave it blank.'),'plAge');
- if(minor&&!$('plAdult').checked)return msg(T('Falta el permiso de un adulto.','An adult needs to say yes.'),'plAdult');
+ if(!title)return msg(T('Falta el nombre del cuento.','The story needs a name.','Falta o nome do conto.'),'plTitle');
+ if(!anon&&!who)return msg(T('Falta el nombre o el apodo.','Add a name or a nickname.','Falta o nome ou o apelido.'),'plWho');
+ if(ageT&&!(/^\d+$/.test(ageT)&&age>0&&age<18))return msg(T('Escribe tu edad en números, menor de 18, o déjala en blanco.','Write your age in numbers, under 18, or leave it blank.','Escreva sua idade em números, menos de 18, ou deixe em branco.'),'plAge');
+ if(minor&&!$('plAdult').checked)return msg(T('Falta el permiso de un adulto.','An adult needs to say yes.','Falta a permissão de um adulto.'),'plAdult');
  const w=stories().find(s=>s.id===G.winner);if(!w)return msg(plenErr({message:'ccm_sin_ganador'}));
  const p=G.players[w.author],src=w.id[0]==='r'?G.players[p.retellOf]:p,gid=G.gid;
  b.disabled=true;msg('');
@@ -1263,18 +1277,18 @@ async function plenClick(t){
  else if(id==='plClose')closePlen();
  else if(id==='plSend')sendTale(t);
  else if(id==='plShare')window.open('https://wa.me/?text='+encodeURIComponent(share()),'_blank');
- else if(id==='plCopy')navigator.clipboard.writeText(taleLink(PL.id)).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'));
+ else if(id==='plCopy')navigator.clipboard.writeText(taleLink(PL.id)).then(()=>t.textContent=T('Copiado','Copied','Copiado'),()=>t.textContent=T('No se pudo copiar','Could not copy','Não deu para copiar'));
  else if(id==='plRm'){PL.ask=true;drawPlen()}
  else if(id==='plRmNo'){PL.ask=false;drawPlen()}
  else if(id==='plRmYes'){
   t.disabled=true;PL.err='';
-  try{const {data,error}=await SB().rpc('ccm_quitar_cuento',{p_id:PL.id,p_clave:PL.key||null});if(error)throw error;if(!data)throw {message:T('no tienes permiso para quitarlo','you are not allowed to remove it')};PL.rows=PL.rows.filter(r=>r.id!==PL.id);openPlen('list')}
+  try{const {data,error}=await SB().rpc('ccm_quitar_cuento',{p_id:PL.id,p_clave:PL.key||null});if(error)throw error;if(!data)throw {message:T('no tienes permiso para quitarlo','you are not allowed to remove it','você não tem permissão para tirar o conto')};PL.rows=PL.rows.filter(r=>r.id!==PL.id);openPlen('list')}
   catch(e){PL.ask=false;PL.err=plenErr(e);drawPlen()}
  }
  else if(id==='plKeyOk'){
   const k=$('plKey').value.trim();if(!k)return;t.disabled=true;
   try{const {data,error}=await SB().rpc('ccm_clave_ok',{p_clave:k});if(error)throw error;if(!data)throw 0;PL.key=k;try{localStorage.setItem('ccm-clave',k)}catch(e){}drawPlen()}
-  catch(e){t.disabled=false;$('plKeyMsg').textContent=e===0?T('Esa clave no es.','That is not the key.'):plenErr(e)}
+  catch(e){t.disabled=false;$('plKeyMsg').textContent=e===0?T('Esa clave no es.','That is not the key.','A chave não é essa.'):plenErr(e)}
  }
  else if(id==='plKeyOff'){PL.key='';try{localStorage.removeItem('ccm-clave')}catch(e){}drawPlen()}
 }
@@ -1284,12 +1298,12 @@ let ED=null;
 function openEditor(i){
  const name=DECK[i][0];
  const ov=document.createElement('div');ov.className='ov';
- ov.innerHTML=`<div class="ed" role="dialog" aria-label="Dibujar carta"><h2 style="text-align:center">${esc(cn(name))}</h2><p class="note" style="text-align:center;margin:0">${T('¿Cómo luce para ti?','What does it look like to you?')}</p>
+ ov.innerHTML=`<div class="ed" role="dialog" aria-label="${T('Dibujar carta','Draw card','Desenhar carta')}"><h2 style="text-align:center">${esc(cn(name))}</h2><p class="note" style="text-align:center;margin:0">${T('¿Cómo luce para ti?','What does it look like to you?','Como você imagina?')}</p>
  <canvas id="cv" width="500" height="700"></canvas>
  <div class="pal">${COLORS.map((c,k)=>`<button data-col="${c}" class="${k===0?'on':''}" style="background:${c}" aria-label="color ${c}"></button>`).join('')}</div>
- <div class="tools"><button class="ghost" data-sz="4">${T('Fino','Thin')}</button><button class="ghost on" data-sz="12">${T('Medio','Medium')}</button><button class="ghost" data-sz="30">${T('Grueso','Thick')}</button><button class="ghost" data-tool="fill">${T('Llenar fondo','Fill background')}</button><button class="ghost" data-tool="undo">${T('Deshacer','Undo')}</button><button class="ghost" data-tool="clear">${T('Borrar todo','Clear all')}</button></div>
- <div class="tools"><label class="ghost" style="margin:0;display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:2px solid var(--muted);border-radius:999px;font-size:14px;cursor:pointer">${T('Subir foto de un diseño','Upload a photo of a design')}<input type="file" accept="image/*" id="upl" style="display:none"></label></div>
- <div class="row" style="justify-content:center"><button id="edSave">${T('Guardar carta','Save card')}</button><button class="ghost" id="edCancel">${T('Cancelar','Cancel')}</button>${ART[name]?`<button class="ghost" id="edDel">${T('Quitar dibujo','Remove drawing')}</button>`:''}</div><p class="note" id="edMsg" style="text-align:center"></p></div>`;
+ <div class="tools"><button class="ghost" data-sz="4">${T('Fino','Thin','Fino')}</button><button class="ghost on" data-sz="12">${T('Medio','Medium','Médio')}</button><button class="ghost" data-sz="30">${T('Grueso','Thick','Grosso')}</button><button class="ghost" data-tool="fill">${T('Llenar fondo','Fill background','Pintar o fundo')}</button><button class="ghost" data-tool="undo">${T('Deshacer','Undo','Desfazer')}</button><button class="ghost" data-tool="clear">${T('Borrar todo','Clear all','Apagar tudo')}</button></div>
+ <div class="tools"><label class="ghost" style="margin:0;display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:2px solid var(--muted);border-radius:999px;font-size:14px;cursor:pointer">${T('Subir foto de un diseño','Upload a photo of a design','Enviar foto de um desenho')}<input type="file" accept="image/*" id="upl" style="display:none"></label></div>
+ <div class="row" style="justify-content:center"><button id="edSave">${T('Guardar carta','Save card','Guardar carta')}</button><button class="ghost" id="edCancel">${T('Cancelar','Cancel','Cancelar')}</button>${ART[name]?`<button class="ghost" id="edDel">${T('Quitar dibujo','Remove drawing','Tirar desenho')}</button>`:''}</div><p class="note" id="edMsg" style="text-align:center"></p></div>`;
  document.body.appendChild(ov);
  const cv=ov.querySelector('#cv'),ctx=cv.getContext('2d');
  ED={ov,cv,ctx,name,color:COLORS[0],size:12,hist:[],down:false,last:null};
@@ -1310,11 +1324,11 @@ function openEditor(i){
   else if(b.dataset.tool==='clear'){snap();ctx.fillStyle='#fff';ctx.fillRect(0,0,500,700)}
   else if(b.id==='edCancel')closeEditor();
   else if(b.id==='edDel'){delete ART[ED.name];saveArt();closeEditor();render()}
-  else if(b.id==='edSave'){const prev=ART[ED.name];ART[ED.name]=cv.toDataURL('image/jpeg',.82);if(!saveArt()){if(prev)ART[ED.name]=prev;else delete ART[ED.name];$('edMsg').textContent=T('No hay espacio para guardar más dibujos en este navegador.','No room to save more drawings in this browser.');return}closeEditor();render()}
+  else if(b.id==='edSave'){const prev=ART[ED.name];ART[ED.name]=cv.toDataURL('image/jpeg',.82);if(!saveArt()){if(prev)ART[ED.name]=prev;else delete ART[ED.name];$('edMsg').textContent=T('No hay espacio para guardar más dibujos en este navegador.','No room to save more drawings in this browser.','Não há espaço para guardar mais desenhos neste navegador.');return}closeEditor();render()}
  });
  ov.querySelector('#upl').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);const im=new Image();
   im.onload=()=>{snap();const s=Math.max(500/im.width,700/im.height),w=im.width*s,h=im.height*s;ctx.fillStyle='#fff';ctx.fillRect(0,0,500,700);ctx.drawImage(im,(500-w)/2,(700-h)/2,w,h);URL.revokeObjectURL(url)};
-  im.onerror=()=>{$('edMsg').textContent=T('No pude abrir esa imagen.','Could not open that image.')};im.src=url});
+  im.onerror=()=>{$('edMsg').textContent=T('No pude abrir esa imagen.','Could not open that image.','Não consegui abrir essa imagem.')};im.src=url});
  ov.addEventListener('keydown',e=>{if(e.key==='Escape')closeEditor()});
  ov.querySelector('#edSave').focus();
 }
@@ -1342,13 +1356,13 @@ function renderPause(){
  if(!G||!G.paused){if(ov)ov.remove();return}
  if(!ov){ov=document.createElement('div');ov.id='pauseOv';ov.className='pauseOv';document.body.appendChild(ov)}
  const rc=G.recap;
- ov.innerHTML=`<div class="pauseBox" role="dialog" aria-label="${T('Pausa','Pause')}"><h2>${T('Pausa','Pause')}</h2><p class="note">${T('La mesa está en pausa. Nadie pierde su turno.','The table is paused. Nobody loses their turn.')}</p>
- ${rc?`<div class="recap"><b>${T('Recordemos…','Let\'s remember…')}</b><p style="white-space:pre-wrap;margin:6px 0 0">${esc(rc)}</p></div><div class="row" style="justify-content:center"><button id="goOn">${T('Seguir jugando','Keep playing')}</button></div>`:`<div class="row" style="justify-content:center"><button id="resume">${T('Reanudar','Resume')}</button></div>`}</div>`;
+ ov.innerHTML=`<div class="pauseBox" role="dialog" aria-label="${T('Pausa','Pause','Pausa')}"><h2>${T('Pausa','Pause','Pausa')}</h2><p class="note">${T('La mesa está en pausa. Nadie pierde su turno.','The table is paused. Nobody loses their turn.','A mesa está em pausa. Ninguém perde a vez.')}</p>
+ ${rc?`<div class="recap"><b>${T('Recordemos…','Let\'s remember…','Vamos lembrar…')}</b><p style="white-space:pre-wrap;margin:6px 0 0">${esc(rc)}</p></div><div class="row" style="justify-content:center"><button id="goOn">${T('Seguir jugando','Keep playing','Continuar jogando')}</button></div>`:`<div class="row" style="justify-content:center"><button id="resume">${T('Reanudar','Resume','Retomar')}</button></div>`}</div>`;
 }
 async function doResume(){
- const b=$('resume');if(b){b.disabled=true;b.textContent=T('Preparando el resumen…','Preparing the recap…')}
+ const b=$('resume');if(b){b.disabled=true;b.textContent=T('Preparando el resumen…','Preparing the recap…','Preparando o resumo…')}
  let rc='';const tales=G.players.filter(told);
- if(tales.length){try{const r=await ask(`Juego de cuentos en pausa. Haz un resumen muy breve para retomar el juego: una o dos frases por cada cuento, con el nombre de quien lo cuenta. ${LANG==='en'?'Write in English.':'Escribe en español.'}\n\n${tales.map(p=>`${p.name}:\n${p.parts.map(x=>x.text).join('\n')}${p.retell?`\n(${p.name} ${T('recontó','retold')}): ${p.retell}`:''}`).join('\n\n')}\n\nResponde solo con JSON: {"recap":"..."}`,'quick');rc=String(r.recap||'').trim()}catch(e){}
+ if(tales.length){try{const r=await ask(`Juego de cuentos en pausa. Haz un resumen muy breve para retomar el juego: una o dos frases por cada cuento, con el nombre de quien lo cuenta. ${T('Escribe en español.','Write in English.','Escribe en portugués de Brasil.')}\n\n${tales.map(p=>`${p.name}:\n${p.parts.map(x=>x.text).join('\n')}${p.retell?`\n(${p.name} ${T('recontó','retold','recontou')}): ${p.retell}`:''}`).join('\n\n')}\n\nResponde solo con JSON: {"recap":"..."}`,'quick');rc=String(r.recap||'').trim()}catch(e){}
   if(!rc)rc=recapLocal()}
  if(!rc){finishResume();return}
  await act(g=>{if(!g.paused)return false;g.recap=rc});
@@ -1372,9 +1386,8 @@ document.addEventListener('click',e=>{
  if(t.dataset.skip!=null){t.disabled=true;skipPlayer(+t.dataset.skip);return}
  if(id==='resume'){doResume();return}
  if(id==='goOn'){finishResume();return}
- if(id==='fsBtn'){const el=document.documentElement;try{const pr=document.fullscreenElement?document.exitFullscreen():(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(pr&&pr.then)pr.then(()=>render(),()=>{t.textContent=T('No disponible aquí','Not available here')})}catch(_){t.textContent=T('No disponible aquí','Not available here')}return}
+ if(id==='fsBtn'){const el=document.documentElement;try{const pr=document.fullscreenElement?document.exitFullscreen():(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(pr&&pr.then)pr.then(()=>render(),()=>{t.textContent=T('No disponible aquí','Not available here','Não disponível aqui')})}catch(_){t.textContent=T('No disponible aquí','Not available here','Não disponível aqui')}return}
  if(t.dataset.mv!=null&&G){const me=human(),k=+t.dataset.mv,j=k+(+t.dataset.d);if(j>=0&&j<3)act(g=>{if(g.phase!=='cards'||g.players[me].ready)return false;const c=g.players[me].cards;[c[k],c[j]]=[c[j],c[k]]});return}
- if(id==='langBtn'){LANG=LANG==='en'?'es':'en';try{localStorage.setItem('ccm-lang',LANG)}catch(_){}render();if(PL.view)drawPlen();return}
  if(t.dataset.seat!=null){const el=$('tale'+t.dataset.seat);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
  if(id==='go'){startGame();keepAwake()}
  else if(id==='mCreate'){if(!netBusy)createRoom()}
@@ -1383,8 +1396,8 @@ document.addEventListener('click',e=>{
  else if(id==='mFriends'){menu='friends';render()}
  else if(id==='toHome'){menu='home';try{history.replaceState(null,'',location.pathname)}catch(_){}render()}
  else if(id==='waBtn'&&ONLINE){window.open('https://wa.me/?text='+encodeURIComponent(shareText()),'_blank')}
- else if(id==='copyLink'&&ONLINE){navigator.clipboard.writeText(shareText()).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
- else if(id==='saveNouns'&&ONLINE){const ns=parseNouns($('lnouns').value);if(ns.length<3){$('msg').textContent=T('Escribe al menos tres sustantivos concretos.','Write at least three concrete nouns.');return}act(g=>{if(g.phase!=='lobby')return false;let p=g.players.find(q=>q.uid===UID);if(!p){if(g.players.length>=6)return false;p=newPlayer(myName(),UID);g.players.push(p)}p.nouns=ns})}
+ else if(id==='copyLink'&&ONLINE){navigator.clipboard.writeText(shareText()).then(()=>t.textContent=T('Copiado','Copied','Copiado'),()=>t.textContent=T('No se pudo copiar','Could not copy','Não deu para copiar'))}
+ else if(id==='saveNouns'&&ONLINE){const ns=parseNouns($('lnouns').value);if(ns.length<3){$('msg').textContent=T('Escribe al menos tres sustantivos concretos.','Write at least three concrete nouns.','Escreva pelo menos três substantivos concretos.');return}act(g=>{if(g.phase!=='lobby')return false;let p=g.players.find(q=>q.uid===UID);if(!p){if(g.players.length>=6)return false;p=newPlayer(myName(),UID);g.players.push(p)}p.nouns=ns})}
  else if(id==='startOnline'&&isHost())startOnline();
  else if(id==='again'&&ONLINE){pick={l:null,n:null};busy=false;marked=new Set();if(isHost())againOnline()}
  else if(id==='newBtn'&&ONLINE){leaveRoom()}
@@ -1400,18 +1413,19 @@ document.addEventListener('click',e=>{
  else if(id==='recSend')recSend();
  else if(t.dataset.au)play(t.dataset.au,t);
  else if(t.dataset.vote){voteSel=t.dataset.vote;render()}
- else if(id==='sendTurn'){const txt=$('txt').value.trim();if(!txt){tell(T('Tu cuento está vacío. Cuéntalo aquí y vuelve a tocar el botón.','Your story is empty. Tell it here, then tap the button again.'),true);return}const ttl=$('ttl')?askTitle():'';if(ttl===null)return;stopMic();t.disabled=true;tell(T('Mandando tu cuento…','Sending your story…'));commit('',txt,null,null,ttl).then(ok=>{if(!ok){t.disabled=false;tell('')}})}
+ else if(id==='sendTurn'){const txt=$('txt').value.trim();if(!txt){tell(T('Tu cuento está vacío. Cuéntalo aquí y vuelve a tocar el botón.','Your story is empty. Tell it here, then tap the button again.','Seu conto está vazio. Conte aqui e toque no botão de novo.'),true);return}const ttl=$('ttl')?askTitle():'';if(ttl===null)return;stopMic();t.disabled=true;tell(T('Mandando tu cuento…','Sending your story…','Enviando o seu conto…'));commit('',txt,null,null,ttl).then(ok=>{if(!ok){t.disabled=false;tell('')}})}
  else if(id==='flip')flip();
  else if(id==='toRetell')startRetell();
- else if(id==='sendRetell'){const v=$('rtxt').value.trim();if(!v){tell(T('Tu versión está vacía. Cuéntala aquí y vuelve a tocar el botón.','Your version is empty. Tell it here, then tap the button again.'),true);return}const ttl=askTitle();if(ttl===null)return;stopMic();t.disabled=true;tell(T('Mandando tu cuento…','Sending your story…'));commitRetell(v,null,ttl).then(ok=>{if(!ok){t.disabled=false;tell('')}})}
+ else if(id==='sendRetell'){const v=$('rtxt').value.trim();if(!v){tell(T('Tu versión está vacía. Cuéntala aquí y vuelve a tocar el botón.','Your version is empty. Tell it here, then tap the button again.','Sua versão está vazia. Conte aqui e toque no botão de novo.'),true);return}const ttl=askTitle();if(ttl===null)return;stopMic();t.disabled=true;tell(T('Mandando tu cuento…','Sending your story…','Enviando o seu conto…'));commitRetell(v,null,ttl).then(ok=>{if(!ok){t.disabled=false;tell('')}})}
  else if(id==='castVote'){if(!voteSel)return;const me=human(),vid=voteSel;t.disabled=true;act(g=>{if(g.phase!=='vote'||g.votes[me])return false;g.votes[me]={id:vid,why:''};closeVote(g)}).then(ok=>{if(ok)voteSel=null;else t.disabled=false})}
- else if(id==='copyAll'){const txt=stories().map(s=>s.title+(s.by?' ('+s.by+')':'')+'\n\n'+(s.text||T('(contado en voz)','(told aloud)'))).join('\n\n———\n\n');navigator.clipboard.writeText(txt).then(()=>t.textContent=T('Copiado','Copied'),()=>t.textContent=T('No se pudo copiar','Could not copy'))}
+ else if(id==='copyAll'){const txt=stories().map(s=>s.title+(s.by?' ('+s.by+')':'')+'\n\n'+(s.text||T('(contado en voz)','(told aloud)','(contado em voz alta)'))).join('\n\n———\n\n');navigator.clipboard.writeText(txt).then(()=>t.textContent=T('Copiado','Copied','Copiado'),()=>t.textContent=T('No se pudo copiar','Could not copy','Não deu para copiar'))}
  else if(t.classList.contains('mic'))toggleMic();
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&(e.target.dataset.k!=null||(e.target.dataset.draw!=null&&e.target.tagName!=='BUTTON'))){e.preventDefault();e.target.click()}});
 document.addEventListener('focusin',e=>{if(e.target.tagName==='TEXTAREA')lastTA=e.target});
 document.addEventListener('input',e=>{if(DRAFT_IDS.includes(e.target.id))saveDraft();if(e.target.id==='mtxt')mDraft={k:screenKey(),v:e.target.value};if(e.target.tagName==='TEXTAREA'&&myTurn())armIdle()});
 document.addEventListener('fullscreenchange',()=>render());
+document.addEventListener('change',e=>{if(e.target.id==='langSel'){LANG=e.target.value;try{localStorage.setItem('ccm-lang',LANG)}catch(_){}render();if(PL.view)drawPlen()}});
 document.addEventListener('change',e=>{if(e.target.id==='lnc'){nClaudeSel=+e.target.value;render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='jcode'){e.preventDefault();if(!netBusy)joinRoom()}});
 let plT=0;
@@ -1425,7 +1439,7 @@ document.addEventListener('pointerdown',()=>{if(G){videoAwake();if(!wl)keepAwake
 
 /* ---------- dictation ---------- */
 let dictOn=false,base='';
-function bindMic(){document.querySelectorAll('.mic').forEach(b=>{b.classList.toggle('hide',!dict);b.textContent=dictOn?T('Detener','Stop'):T('Dictar','Dictate')})}
+function bindMic(){document.querySelectorAll('.mic').forEach(b=>{b.classList.toggle('hide',!dict);b.textContent=dictOn?T('Detener','Stop','Parar'):T('Dictar','Dictate','Ditar')})}
 function target(){return (lastTA&&document.body.contains(lastTA))?lastTA:document.querySelector('#action textarea:last-of-type')}
 function toggleMic(){if(!dict)return;if(dictOn){dict.stop().catch(()=>{});return}
  const ta=target();if(ta)base=ta.value;dict.start().catch(e=>{if(e&&e.code==='not_granted'){dict=null;bindMic()}})}

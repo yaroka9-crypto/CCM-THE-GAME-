@@ -72,7 +72,7 @@ begin
   insert into public.plenaria (title, signature, place, lang, cards, sparks, body, retold, user_id, room_code, game_id)
   values (left(btrim(p_title), 80), nullif(left(btrim(p_signature), 40), ''),
           case when coalesce(p_minor, true) then null else nullif(left(btrim(p_place), 60), '') end,
-          case when st->>'lang' = 'en' then 'en' else 'es' end, p_cards,
+          case when st->>'lang' in ('en', 'pt') then st->>'lang' else 'es' end, p_cards,
           array(select left(s, 60) from jsonb_array_elements_text(src->'chispas') s limit 2),
           story, left(win, 1) = 'r', auth.uid(), p_code, left(st->>'gid', 40))
   on conflict (room_code, game_id) do nothing returning id into v_id;
