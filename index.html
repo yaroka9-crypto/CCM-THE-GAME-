@@ -232,11 +232,14 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .play{min-height:40px;padding:5px 14px;font-size:14px;margin:4px 6px 4px 0}
 .by{font:600 14px/1.3 Nunito,sans-serif;color:#5b524a;display:block;margin:0 0 6px}
 #turnMsg{font-weight:800;margin:10px 0 0}#turnMsg:empty{display:none}#turnMsg.err{color:#b3170f}
+.remind{margin:8px 0}.remind summary{display:inline-block;list-style:none;cursor:pointer;min-height:44px;padding:8px 18px;border:3px solid var(--line);border-radius:14px;background:var(--paper);color:var(--line);box-shadow:3px 3px 0 var(--line);font-weight:800}
+.remind summary::-webkit-details-marker{display:none}.remind summary:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.remind ol{background:#fff;color:var(--pt);border:3px solid var(--line);border-radius:12px;padding:10px 12px 10px 34px;margin:10px 0 0}.remind li{margin:4px 0}
 </style>
 </head>
 <body>
 <header>
-  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.8 · elige cómo jugar</p></div></div>
+  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.9 · elige cómo jugar</p></div></div>
   <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
 </header>
 <main>
@@ -644,7 +647,7 @@ const seats=cs=>`<svg viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy=
 const heroHtml=()=>`<figure class="hero"><img src="nina.jpg" alt="${T('Ilustración: una niña de pelo enorme y verde escribe en un libro abierto','Illustration: a girl with huge green hair writes in an open book')}"><figcaption>${T('Si alguna vez soñaste con ser poeta, artista o escritor, este juego es para ti.','If you ever dreamed of being a poet, artist or writer, this game is for you.')}</figcaption></figure>`;
 function renderChooser(a){
  const friends=`${seats(['#e2231a','#2a7de1','#ff8a1f','#8a4fd8','#ff4f8b'])}<span><b>${T('Con amigos, en línea','With friends, online')}</b>${T('Cada quien desde su teléfono. Abre una sala o entra con un código.','Everyone on their own phone. Open a room or join with a code.')}</span>`;
- const solo=`${seats(['#e2231a','#2a7de1'])}<span><b>${T('Solo/a, con Claude','Solo, with Claude')}</b>${T('Claude juega las otras voces de la mesa. Puede pedirte entrar con una cuenta de Claude.','Claude plays the other voices at the table. It may ask you to sign in to a Claude account.')}</span>`;
+ const solo=`${seats(['#e2231a','#2a7de1'])}<span><b>${T('Solo/a, con Claude','Solo, with Claude')}</b>${T('Escoge contra quién: Yaroka, Andersen, Poe, Machado… Claude cuenta a la manera de cada cual. Puede pedirte entrar con una cuenta de Claude.','Choose who you play against: Yaroka, Andersen, Poe, Machado… Claude tells in the way of each one. It may ask you to sign in to a Claude account.')}</span>`;
  a.innerHTML=`<div class="choose">${heroHtml()}<h2>${T('¿Cómo quieres jugar?','How do you want to play?')}</h2><div class="modes">
  <button class="mode" id="mFriends">${friends}</button>
  ${sample?`<button class="mode alt" id="mLocal">${solo}</button>`:`<a class="mode alt" href="${SOLO_URL}#solo-${LANG}" target="_blank" rel="noopener">${solo}</a>`}
@@ -749,7 +752,7 @@ function render(){
 function renderScreen(){
  const away=showGal||!!PL.view;recSync();drawSign();
  $('galView').classList.toggle('hide',!showGal);$('plenView').classList.toggle('hide',!PL.view);$('gameView').classList.toggle('hide',away);$('table').classList.toggle('hide',away);$('steps').classList.toggle('hide',away);
- $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.8 · elige cómo jugar','Prototype v2.8 · choose how to play');document.documentElement.lang=LANG;
+ $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.9 · elige cómo jugar','Prototype v2.9 · choose how to play');document.documentElement.lang=LANG;
  if(PL.view)return; // the plenary draws itself (drawPlen), so a change at the table never erases what you are writing
  if(showGal){renderGallery();return}
  drawSteps();drawTable();
@@ -951,14 +954,24 @@ async function flip(){
 }
 async function startRetell(){await act(g=>{if(g.phase!=='coin'||!g.coin)return false;g.phase='retell';g.rturn=0});retellStep()}
 function retellOrder(){return G.order}
+// "Help me remember": one brief line per round. The teller's own synopsis if there is one, else how the round opens and where it lands.
+const cut=(s,n)=>s.length<=n?s:s.slice(0,n).replace(/\s+\S*$/,'')+'…';
+function gist(src,k){
+ const x=src.parts[k]||{},nx=src.parts[k+1];
+ if(x.skip)return T('No estaba en la mesa.','Away from the table.');
+ if(k===0&&nx&&nx.syn)return cut(nx.syn.trim(),220);
+ const t=(x.text||'').replace(/\s+/g,' ').trim(),s=t.match(/[^.!?…]+[.!?…]*["”»']?/g)||[];
+ if(!s.length)return x.audio?T('Lo contó de viva voz:','Told out loud:'):'';
+ const a=cut(s[0].trim(),110);
+ return s.length<2?a:a+' … '+cut(s[s.length-1].trim(),110);
+}
 function renderRetell(a){
  const i=retellOrder()[G.rturn],p=G.players[i],src=G.players[p.retellOf];
- const full=told(src);
  if(i===human()){
   a.innerHTML=`<h2>${T('Recuenta el cuento de','Retell the story of')} ${esc(src.name)}</h2><p class="note">${T('Ahora es tuyo. Mismas cartas en su orden, mismas chispas. Puedes cambiar el final, el color, lo que quieras.','Now it is yours. Same cards in order, same sparks. Change the ending, the colour, anything you like.')}</p>
   <div class="cards">${src.cards.map((c,k)=>cardHTML(c,{label:T(`${k+1}ª carta`,`Card ${k+1}`)})).join('')}</div>
   <p>${T('Chispas','Sparks')}: ${src.chispas.map(x=>`<span class="chip">${esc(x)}</span>`).join(' ')}</p>
-  <details><summary class="note">${T('Releer el cuento original','Reread the original story')}</summary><div class="story" style="margin-top:6px"><p style="white-space:pre-wrap">${esc(full)}</p>${src.parts.map(x=>auBtn(x.audio)).join('')}</div></details>
+  <p class="note">${T('Primero intenta de memoria.','First try from memory.')}</p><details class="remind"><summary>${T('Ayúdame a recordar','Help me remember')}</summary><ol>${src.cards.map((c,k)=>{const x=src.parts[k]||{};return `<li><b>${esc(cardName(c))}.</b> ${esc(gist(src,k))}${!x.text&&x.audio?auBtn(x.audio):''}</li>`}).join('')}</ol></details>
   ${recHTML()}
   <div class="${REC?'hide':''}"><label for="rtxt">${T('Tu versión','Your version')}</label><textarea id="rtxt" style="min-height:200px" placeholder="${T('Había una vez…','Once upon a time…')}"></textarea></div>
   ${titleField()}
