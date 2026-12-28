@@ -239,7 +239,7 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 </head>
 <body>
 <header>
-  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v2.9 · elige cómo jugar</p></div></div>
+  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v3.0 · elige cómo jugar</p></div></div>
   <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
 </header>
 <main>
@@ -752,11 +752,11 @@ function render(){
 function renderScreen(){
  const away=showGal||!!PL.view;recSync();drawSign();
  $('galView').classList.toggle('hide',!showGal);$('plenView').classList.toggle('hide',!PL.view);$('gameView').classList.toggle('hide',away);$('table').classList.toggle('hide',away);$('steps').classList.toggle('hide',away);
- $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v2.9 · elige cómo jugar','Prototype v2.9 · choose how to play');document.documentElement.lang=LANG;
+ $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v3.0 · elige cómo jugar','Prototype v3.0 · choose how to play');document.documentElement.lang=LANG;
  if(PL.view)return; // the plenary draws itself (drawPlen), so a change at the table never erases what you are writing
  if(showGal){renderGallery();return}
  drawSteps();drawTable();
- $('gameView').classList.toggle('actFirst',!!ONLINE&&!!G&&G.phase==='lobby'||!G);
+ $('gameView').classList.toggle('actFirst',!G||!['round','retell'].includes(G.phase)); // on a phone, what to do now comes before the board
  const a=$('action');
  const ph=G?G.phase:'setup';
  if(ph==='setup'&&(menu==='friends'||(menu==='home'&&urlRoom())))renderMenu(a);
@@ -776,7 +776,14 @@ function renderScreen(){
  else if(ph==='retell')renderRetell(a);
  else if(ph==='vote')renderVote(a);
  else if(ph==='end')renderEnd(a);
- drawSkip();bindMic();turnHook();renderPause();
+ drawSkip();bindMic();turnHook();renderPause();toAction();
+}
+// A new phase brings its panel into view: on a phone the board alone looks as if the game had stopped.
+let stepKey=null;
+function toAction(){
+ const k=[menu,G&&G.phase].join('|');
+ if(stepKey!==null&&k!==stepKey)$('action').scrollIntoView({block:'start'});
+ stepKey=k;
 }
 
 async function startGame(){
