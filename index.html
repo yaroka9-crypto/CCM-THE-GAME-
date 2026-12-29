@@ -94,6 +94,10 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 .card.back{background:repeating-linear-gradient(45deg,var(--red) 0 8px,#c21a12 8px 16px);color:transparent}
 .card.played{opacity:.55}
 .card.pick{cursor:pointer}
+#myCards .card{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+#myCards .card img{pointer-events:none;-webkit-user-drag:none}
+#myCards .card.drag{z-index:5;cursor:grabbing;transition:none;box-shadow:8px 10px 0 rgba(0,0,0,.35)}
+#myCards .card.drop{outline:4px dashed var(--blue)}
 .card.marked{outline:4px solid var(--pink);transform:translateY(-6px) rotate(0)!important}
 .big .card{font-size:clamp(15px,4vw,23px);overflow-wrap:break-word;hyphens:auto;min-height:120px;padding:12px}
 .drawBtn{min-height:34px;padding:3px 10px;font-size:13px;margin-top:8px;width:100%;box-shadow:2px 2px 0 var(--line)}
@@ -239,7 +243,7 @@ label{font-weight:800;display:block;margin:12px 0 4px}
 </head>
 <body>
 <header>
-  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v3.0 · elige cómo jugar</p></div></div>
+  <div style="display:flex;gap:12px;align-items:center"><img class="badge" src="logo.jpg" alt="Logo de Creando Cuentos Maravillosos"><div><h1>Creando Cuentos Maravillosos</h1><p class="sub" id="subT">Prototipo v3.1 · elige cómo jugar</p></div></div>
   <div class="row" style="margin:0"><button class="ghost hide" id="pauseBtn">Pausa</button><button class="ghost" id="fsBtn">Pantalla completa</button><button class="ghost" id="langBtn">English</button><button class="ghost" id="galBtn">Taller de cartas</button><button class="ghost" id="newBtn">Nueva partida</button></div>
 </header>
 <main>
@@ -740,6 +744,7 @@ const styleTxt=()=>LANG==='en'?'Write in English (all output text in English), i
 let lastKey='';
 const screenKey=()=>[showGal,menu,ONLINE&&ONLINE.code,G&&G.phase,G&&G.round,G&&G.turn,G&&G.rturn,G&&G.paused,G&&G.coin].join('|');
 function render(){
+ if(DR&&dragged){waiting=true;return} // the table changed while a card is in your hand: draw it when you let go
  const key=screenKey(),keep={},ae=document.activeElement;let foc=null,radio=null;
  if(key===lastKey){document.querySelectorAll('#action textarea[id],#action input[id]:not([type=radio])').forEach(el=>{keep[el.id]=el.value});
   const r=document.querySelector('#action input[name=v]:checked');if(r)radio=r.value;
@@ -752,7 +757,7 @@ function render(){
 function renderScreen(){
  const away=showGal||!!PL.view;recSync();drawSign();
  $('galView').classList.toggle('hide',!showGal);$('plenView').classList.toggle('hide',!PL.view);$('gameView').classList.toggle('hide',away);$('table').classList.toggle('hide',away);$('steps').classList.toggle('hide',away);
- $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v3.0 · elige cómo jugar','Prototype v3.0 · choose how to play');document.documentElement.lang=LANG;
+ $('galBtn').textContent=away?T('Volver al juego','Back to the game'):T('Taller de cartas','Card workshop');$('newBtn').textContent=ONLINE?T('Salir de la sala','Leave the room'):T('Nueva partida','New game');$('newBtn').classList.toggle('hide',!G);$('langBtn').textContent=T('English','Español');$('pauseBtn').textContent=T('Pausa','Pause');$('pauseBtn').classList.toggle('hide',!G||['setup','lobby','end'].includes(G.phase)||away);$('fsBtn').textContent=document.fullscreenElement?T('Salir de pantalla completa','Exit full screen'):T('Pantalla completa','Full screen');$('subT').textContent=T('Prototipo v3.1 · elige cómo jugar','Prototype v3.1 · choose how to play');document.documentElement.lang=LANG;
  if(PL.view)return; // the plenary draws itself (drawPlen), so a change at the table never erases what you are writing
  if(showGal){renderGallery();return}
  drawSteps();drawTable();
@@ -868,18 +873,48 @@ async function claudeSwaps(){
 function renderCards(a){
  const me=G.players[human()];
  const others=G.players.filter((p,i)=>i!==human()).map(p=>`${esc(p.name)}: ${p.ready?T('listo','ready'):p.swapped&&ONLINE&&p.human?T('ordenando sus cartas…','arranging their cards…'):p.swapped?esc(p.swapNote||''):p.human?T('escogiendo…','choosing…'):T('pensando…','thinking…')}`).join(' · ');
- a.innerHTML=`<h2>${T('Tus tres cartas','Your three cards')}</h2><p class="note">${me.ready?T('Tus cartas están listas. El juego empieza cuando todos lo estén.','Your cards are ready. The game starts when everyone is.'):me.swapped?T('Ya cambiaste. Ahora ordénalas como quieras con las flechas: la 1ª carta es tu ronda 1, la 2ª tu ronda 2 y la 3ª el final.','You have traded. Now arrange them however you like with the arrows: card 1 is your round 1, card 2 your round 2, card 3 the ending.'):T('Toca las cartas que quieras cambiar (una, dos o tres). Solo se puede cambiar una vez.','Tap the cards you want to trade (one, two or three). You can only trade once.')}</p>
- <div class="cards big" id="myCards">${me.cards.map((c,i)=>cardHTML(c,{idx:me.swapped?null:i,cls:(me.swapped?'':'pick ')+(marked.has(i)?'marked':''),label:T(`${i+1}ª carta`,`Card ${i+1}`),draw:me.swapped,move:me.swapped&&!me.ready?i:null})).join('')}</div>
+ a.innerHTML=`<h2>${T('Tus tres cartas','Your three cards')}</h2><p class="note">${me.ready?T('Tus cartas están listas. El juego empieza cuando todos lo estén.','Your cards are ready. The game starts when everyone is.'):me.swapped?T('Ordénalas como quieras: arrastra una carta hacia un lado o usa las flechas. La 1ª es tu ronda 1, la 2ª tu ronda 2 y la 3ª el final.','Put them in any order: drag a card sideways or use the arrows. Card 1 is your round 1, card 2 your round 2, card 3 the ending.'):T('<b>Para ordenarlas:</b> arrastra una carta hacia un lado o usa las flechas. La 1ª es tu ronda 1, la 2ª tu ronda 2 y la 3ª el final.<br><b>Para cambiarlas por otras:</b> toca una, dos o tres. Solo se puede una vez, y es opcional.','<b>To put them in order:</b> drag a card sideways or use the arrows. Card 1 is your round 1, card 2 your round 2, card 3 the ending.<br><b>To trade them for others:</b> tap one, two or three. You can only do it once, and you don\'t have to.')}</p>
+ <div class="cards big" id="myCards">${me.cards.map((c,i)=>cardHTML(c,{idx:me.swapped?null:i,cls:(me.swapped?'':'pick ')+(marked.has(i)?'marked':''),label:T(`${i+1}ª carta`,`Card ${i+1}`),draw:me.swapped,move:me.ready?null:i})).join('')}</div>
  ${me.swapped?`<p class="note">${T('¿Cómo luce para ti cada función? Dibújala antes de empezar, si quieres.','What does each function look like to you? Draw it before you start, if you like.')}</p>`:''}
  <p>${T('Tus chispas','Your sparks')}: ${me.chispas.map(c=>`<span class="chip">${esc(c)}</span>`).join(' ')}</p>
  <div class="row">${me.swapped?'':`<button id="swapBtn">${marked.size?T(`Cambiar ${marked.size}`,`Trade ${marked.size}`):T('Me quedo con estas','Keep these')}</button>`}
  ${me.swapped&&ONLINE?(me.ready?'':`<button id="toRound">${T('Mis cartas están listas','My cards are ready')}</button>`):me.swapped?`<button id="toRound" ${G.players.every(p=>p.swapped)?'':'disabled'}>${T('Cartas boca arriba: empezar','Cards face up: start')}</button>`:''}</div>
  <p class="note">${others}</p>`;
 }
-async function doSwap(){const me=human(),ks=[...marked];marked=new Set();
+// Moves a card from place k to place j. It moves on the screen at once and then at the table; the marks for trading travel with their cards.
+let moving=Promise.resolve(),waiting=false;
+function moveCard(k,j){
+ const me=human(),old=G.players[me].cards,to=[...old],m=[0,1,2].map(x=>marked.has(x));
+ for(const l of [to,m])l.splice(j,0,l.splice(k,1)[0]);
+ marked=new Set([0,1,2].filter(x=>m[x]));G.players[me].cards=to;render();
+ moving=moving.then(()=>act(g=>{const q=g.players[me];if(g.phase!=='cards'||q.ready||[...q.cards].sort().join()!==[...to].sort().join())return false;q.cards=[...to]})).catch(()=>{});
+}
+let DR=null,dragged=false,tapT=null;
+document.addEventListener('pointerdown',e=>{
+ dragged=false;const c=e.target.closest('#myCards .card');if(!c||e.button||DR||!G||G.players[human()].ready)return;
+ const cards=[...document.querySelectorAll('#myCards .card')];DR={id:e.pointerId,c,k:cards.indexOf(c),x:e.clientX,mids:cards.map(o=>{const b=o.getBoundingClientRect();return b.left+b.width/2}),cards,j:null};
+});
+document.addEventListener('pointermove',e=>{
+ if(!DR||e.pointerId!==DR.id)return;const dx=e.clientX-DR.x;
+ if(!dragged){if(Math.abs(dx)<10)return;dragged=true;DR.c.classList.add('drag')}
+ DR.c.style.setProperty('transform',`translateX(${dx}px) rotate(2deg)`,'important');
+ const at=DR.mids[DR.k]+dx;DR.j=DR.mids.reduce((b,m,i)=>Math.abs(m-at)<Math.abs(DR.mids[b]-at)?i:b,0);
+ DR.cards.forEach((o,i)=>o.classList.toggle('drop',i===DR.j&&i!==DR.k));
+});
+function endDrag(e){
+ if(!DR||e.pointerId!==DR.id)return;const d=DR;DR=null;if(waiting){waiting=false;setTimeout(render,60)}
+ if(!dragged){if(e.type==='pointerup'&&d.c.dataset.k!=null&&!e.target.closest('button'))tapT=setTimeout(()=>{if(d.c.isConnected)d.c.click()},300);return} // some phones drop the first tap after a drag
+ d.c.classList.remove('drag');d.c.style.transform='';d.cards.forEach(o=>o.classList.remove('drop'));
+ if(e.type==='pointerup'&&d.j!=null&&d.j!==d.k&&G&&G.phase==='cards')setTimeout(()=>{if(G&&G.phase==='cards')moveCard(d.k,d.j)},30); // after the touch has ended, so the next tap is not lost
+}
+document.addEventListener('touchmove',e=>{if(DR&&dragged&&e.cancelable)e.preventDefault()},{passive:false}); // no swipe is left over, so the next tap counts
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+document.addEventListener('click',e=>{clearTimeout(tapT);if(dragged){dragged=false;if(e.target.closest('#myCards')){e.stopPropagation();e.preventDefault()}}},true);
+async function doSwap(){const me=human();await moving;const ks=[...marked];marked=new Set();
  await act(g=>{const q=g.players[me];if(g.phase!=='cards'||q.swapped)return false;ks.forEach(k=>{q.cards[k]=g.deck.shift()});q.swapped=true;q.swapNote=ks.length?T(`cambió ${ks.length}`,`traded ${ks.length}`):T('se quedó con sus cartas','kept their cards')})}
 function beginRounds(g){const n=g.players.length,s=Math.random()*n|0;g.order=[...Array(n).keys()].map(k=>(s+k)%n);g.phase='round';g.round=0;g.turn=0}
 async function startRounds(){
+ await moving;
  // online each player says "ready" and the last one starts the game (settle), so nobody is cut off while ordering cards
  if(ONLINE)await act(g=>{const p=g.players.find(q=>q.uid===UID);if(g.phase!=='cards'||!p||!p.swapped||p.ready)return false;p.ready=true});
  else await act(g=>{if(g.phase!=='cards'||!g.players.every(p=>p.swapped))return false;beginRounds(g)});
@@ -1395,7 +1430,7 @@ document.addEventListener('click',e=>{
  if(id==='resume'){doResume();return}
  if(id==='goOn'){finishResume();return}
  if(id==='fsBtn'){const el=document.documentElement;try{const pr=document.fullscreenElement?document.exitFullscreen():(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(pr&&pr.then)pr.then(()=>render(),()=>{t.textContent=T('No disponible aquí','Not available here')})}catch(_){t.textContent=T('No disponible aquí','Not available here')}return}
- if(t.dataset.mv!=null&&G){const me=human(),k=+t.dataset.mv,j=k+(+t.dataset.d);if(j>=0&&j<3)act(g=>{if(g.phase!=='cards'||g.players[me].ready)return false;const c=g.players[me].cards;[c[k],c[j]]=[c[j],c[k]]});return}
+ if(t.dataset.mv!=null&&G){const k=+t.dataset.mv,j=k+(+t.dataset.d);if(j>=0&&j<3)moveCard(k,j);return}
  if(id==='langBtn'){LANG=LANG==='en'?'es':'en';try{localStorage.setItem('ccm-lang',LANG)}catch(_){}render();if(PL.view)drawPlen();return}
  if(t.dataset.seat!=null){const el=$('tale'+t.dataset.seat);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
  if(id==='go'){startGame();keepAwake()}
